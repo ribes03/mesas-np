@@ -1,3 +1,4 @@
+import { LocalizedError } from './errors'
 import { guestNames } from './generator'
 import { makeWedding, type SeatingPlan, type Wedding } from './types'
 
@@ -11,10 +12,10 @@ export const MAX_IMPORT_FEUDS = 200_000
 
 function checkSize(guests: number, feuds: number) {
   if (guests > MAX_IMPORT_GUESTS) {
-    throw new Error(`Too many guests (${guests}); the limit is ${MAX_IMPORT_GUESTS.toLocaleString('en-US')}`)
+    throw new LocalizedError('error.tooManyGuests', { count: guests, limit: MAX_IMPORT_GUESTS })
   }
   if (feuds > MAX_IMPORT_FEUDS) {
-    throw new Error(`Too many feuds (${feuds}); the limit is ${MAX_IMPORT_FEUDS.toLocaleString('en-US')}`)
+    throw new LocalizedError('error.tooManyFeuds', { count: feuds, limit: MAX_IMPORT_FEUDS })
   }
 }
 
@@ -41,19 +42,19 @@ export function weddingFromJson(text: string): Wedding {
   try {
     data = JSON.parse(text)
   } catch {
-    throw new Error('The file is not valid JSON')
+    throw new LocalizedError('error.notJson')
   }
-  if (typeof data !== 'object' || data === null) throw new Error('Expected a JSON object')
+  if (typeof data !== 'object' || data === null) throw new LocalizedError('error.notObject')
   const { guests, feuds } = data as Record<string, unknown>
   if (!Array.isArray(guests) || !guests.every((g) => typeof g === 'string')) {
-    throw new Error('"guests" must be a list of names')
+    throw new LocalizedError('error.guestsList')
   }
   if (Array.isArray(feuds)) checkSize(guests.length, feuds.length)
   if (
     !Array.isArray(feuds) ||
     !feuds.every((f) => Array.isArray(f) && f.length === 2 && f.every(Number.isInteger))
   ) {
-    throw new Error('"feuds" must be a list of [guest, guest] index pairs')
+    throw new LocalizedError('error.feudsList')
   }
   return makeWedding(guests as string[], feuds as [number, number][])
 }
@@ -81,24 +82,24 @@ export function weddingFromDimacs(text: string): Wedding {
     if (parts[0] === '' || parts[0] === 'c') continue
     if (parts[0] === 'p') {
       if (parts.length < 3 || !/^(edge|col)$/.test(parts[1])) {
-        throw new Error(`Line ${i + 1}: expected "p edge <nodes> <edges>"`)
+        throw new LocalizedError('error.dimacsHeader', { line: i + 1 })
       }
       n = Number(parts[2])
-      if (!Number.isInteger(n) || n < 0) throw new Error(`Line ${i + 1}: invalid node count`)
+      if (!Number.isInteger(n) || n < 0) throw new LocalizedError('error.dimacsNodeCount', { line: i + 1 })
       checkSize(n, 0)
     } else if (parts[0] === 'e') {
-      if (n === null) throw new Error(`Line ${i + 1}: edge found before the "p" line`)
+      if (n === null) throw new LocalizedError('error.dimacsEdgeBeforeHeader', { line: i + 1 })
       const u = Number(parts[1])
       const v = Number(parts[2])
       if (!Number.isInteger(u) || !Number.isInteger(v) || u < 1 || v < 1 || u > n || v > n) {
-        throw new Error(`Line ${i + 1}: invalid edge "${lines[i].trim()}"`)
+        throw new LocalizedError('error.dimacsBadEdge', { line: i + 1, edge: lines[i].trim() })
       }
       pairs.push([u - 1, v - 1])
       checkSize(n, pairs.length)
     }
     // Other line types (e.g. "n" node weights) are not used and are skipped.
   }
-  if (n === null) throw new Error('Missing "p edge <nodes> <edges>" line')
+  if (n === null) throw new LocalizedError('error.dimacsMissingHeader')
   return makeWedding(guestNames(n), pairs)
 }
 
@@ -141,7 +142,7 @@ export function encodeWeddingCompact(wedding: Wedding): string {
 
 export function decodeWeddingCompact(text: string): Wedding {
   const match = /^([0-9a-z]+)\.([0-9a-z_-]*)$/.exec(text)
-  if (!match) throw new Error('The wedding in the link is malformed')
+  if (!match) throw new LocalizedError('error.linkWedding')
   const n = parseInt(match[1], 36)
   checkSize(n, match[2] ? match[2].split('_').length : 0)
   const pairs: [number, number][] = match[2]

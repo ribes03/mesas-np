@@ -37,9 +37,10 @@ export interface Complexity {
 export interface Algorithm {
   /** Stable identifier; used in the URL and in exported files. */
   id: string
-  /** Shown in the method selector. */
-  name: string
-  description: string
+  /** Translation key of the name shown in the method selector (see src/i18n/en.ts). */
+  nameKey: string
+  /** Translation key of a one-sentence description. */
+  descriptionKey: string
   /** Whether the algorithm can handle `k` tables (e.g. propagation only handles 2). */
   supports(k: number): boolean
   /** Whether the "Heuristic" option changes anything for this algorithm. */

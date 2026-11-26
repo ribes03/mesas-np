@@ -658,3 +658,25 @@ code {
   font-size: 0.88rem;
   font-variant-numeric: tabular-nums;
 }
+
+.masthead__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.35rem;
+}
+
+.masthead__top h1 {
+  margin-bottom: 0;
+}
+
+.language-switch {
+  flex: none;
+  width: 6.5rem;
+}
+
+.language-switch button {
+  font-size: 0.85rem;
+  font-weight: 600;
+}

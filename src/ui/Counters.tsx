@@ -1,18 +1,15 @@
+import { useI18n } from '../i18n'
 import { formatDuration } from './formatDuration'
 
 export type ResultLabel = 'found' | 'none' | 'limit' | null
 
 export interface BoundDisplay {
-  /** "bound" or "worst case". */
-  label: string
-  notation: string
-  /** The expression with this wedding's numbers, e.g. "40 + 94" or "3^40"; null if unproven. */
-  expression: string | null
-  valueText: string
-  approximate: boolean
-  /** steps / bound for polynomial bounds (drawn as a bar); null for exponential ones. */
-  ratio: number | null
-  barLabel: string
+  kind: 'polynomial' | 'exponential'
+  /** Big-O notation, or null when the method has no proven bound. */
+  notation: string | null
+  /** The expression with this wedding's numbers, e.g. "40 + 94" or "3^40". */
+  expression: string
+  value: bigint
 }
 
 interface CountersProps {
@@ -24,51 +21,47 @@ interface CountersProps {
   elapsedMs: number
   result: ResultLabel
   k: number
-  searchSpace: string
-  everyPlanText: string
-  bound: BoundDisplay | null
+  searchSpace: bigint
+  /** Big-O of trying every plan, e.g. "O(k^n)". */
+  everyPlanNotation: string
+  bound: BoundDisplay
   /** Shown in red when an algorithm's answer fails the independent check. */
   error: string | null
-}
-
-const RESULT_TEXT: Record<Exclude<ResultLabel, null>, string> = {
-  found: 'Seating plan found',
-  none: 'No seating plan exists',
-  limit: 'Step limit reached',
+  formatBig: (value: bigint) => string
 }
 
 export function Counters(props: CountersProps) {
-  const number = (x: number) => x.toLocaleString('en-US')
+  const { t, formatNumber } = useI18n()
   return (
-    <aside className="panel counters" aria-label="Counters">
-      <h2>Counters</h2>
+    <aside className="panel counters" aria-label={t('counters.title')}>
+      <h2>{t('counters.title')}</h2>
       <dl>
         <div>
-          <dt>Seated now</dt>
+          <dt>{t('counters.seatedNow')}</dt>
           <dd>
-            {number(props.seated)} / {number(props.guests)}
+            {formatNumber(props.seated)} / {formatNumber(props.guests)}
           </dd>
         </div>
         <div>
-          <dt>Seatings</dt>
-          <dd>{number(props.seatings)}</dd>
+          <dt>{t('counters.seatings')}</dt>
+          <dd>{formatNumber(props.seatings)}</dd>
         </div>
         <div>
-          <dt>Undos</dt>
-          <dd className={props.undos > 0 ? 'warn' : ''}>{number(props.undos)}</dd>
+          <dt>{t('counters.undos')}</dt>
+          <dd className={props.undos > 0 ? 'warn' : ''}>{formatNumber(props.undos)}</dd>
         </div>
         <div>
-          <dt>Steps</dt>
-          <dd>{number(props.steps)}</dd>
+          <dt>{t('counters.steps')}</dt>
+          <dd>{formatNumber(props.steps)}</dd>
         </div>
         <div>
-          <dt>Time</dt>
-          <dd>{formatDuration(props.elapsedMs)}</dd>
+          <dt>{t('counters.time')}</dt>
+          <dd>{formatDuration(props.elapsedMs, formatNumber)}</dd>
         </div>
       </dl>
-      {props.bound && <Bound bound={props.bound} />}
+      <Bound bound={props.bound} steps={props.steps} formatBig={props.formatBig} />
       <p className={`result result--${props.result ?? 'pending'}`} role="status">
-        {props.result ? RESULT_TEXT[props.result] : 'No result yet'}
+        {props.result ? t(`result.${props.result}`) : t('counters.noResult')}
       </p>
       {props.error && (
         <p className="error" role="alert">
@@ -76,39 +69,45 @@ export function Counters(props: CountersProps) {
         </p>
       )}
       <div className="search-space">
-        <span>Possible seating plans</span>
+        <span>{t('counters.possiblePlans')}</span>
         <strong>
           {props.k}
-          <sup>{props.guests}</sup> = {props.searchSpace}
+          <sup>{props.guests}</sup> = {props.formatBig(props.searchSpace)}
         </strong>
-        <span className="note">{props.everyPlanText}</span>
+        <span className="note">
+          {t('counters.everyPlan', { notation: props.everyPlanNotation, kind: t('bigO.exponential') })}
+        </span>
       </div>
     </aside>
   )
 }
 
-function Bound({ bound }: { bound: BoundDisplay }) {
+/** "bound O(n + m) = 40 + 94 = 134" with a bar, or "worst case O(k^n) = 3^40 ≈ 1.22 × 10^19". */
+function Bound({ bound, steps, formatBig }: { bound: BoundDisplay; steps: number; formatBig: (v: bigint) => string }) {
+  const { t } = useI18n()
+  if (bound.notation === null) {
+    return <div className="bound">{t('bigO.noProvenBound')}</div>
+  }
+  const valueText = formatBig(bound.value)
+  const approximate = bound.value.toString().length > 12
+  const ratio = bound.kind === 'polynomial' && bound.value > 0n ? steps / Number(bound.value) : null
   return (
     <div className="bound">
       <span>
-        {bound.label} <code>{bound.notation}</code>
-        {bound.expression !== null && (
-          <>
-            {bound.expression !== bound.valueText && <> = {bound.expression}</>} {bound.approximate ? '≈' : '='}{' '}
-            {bound.valueText}
-          </>
-        )}
+        {t(bound.kind === 'polynomial' ? 'counters.bound' : 'counters.worstCase')} <code>{bound.notation}</code>
+        {bound.expression !== bound.value.toString() && <> = {bound.expression}</>} {approximate ? '≈' : '='}{' '}
+        {valueText}
       </span>
-      {bound.ratio !== null && (
+      {ratio !== null && (
         <div
           className="bound__bar"
           role="meter"
-          aria-label={bound.barLabel}
+          aria-label={t('counters.boundBar')}
           aria-valuemin={0}
           aria-valuemax={1}
-          aria-valuenow={Math.min(1, bound.ratio)}
+          aria-valuenow={Math.min(1, ratio)}
         >
-          <div style={{ width: `${Math.min(100, bound.ratio * 100)}%` }} />
+          <div style={{ width: `${Math.min(100, ratio * 100)}%` }} />
         </div>
       )}
     </div>

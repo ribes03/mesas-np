@@ -19,6 +19,7 @@ describe('URL state', () => {
       heuristic: true,
       stepLimit: 1000,
       step: 25,
+      lang: 'es',
     }
     const { search, hash } = serializeUrlState(state)
     expect(parseUrlState(search, hash).state).toEqual(state)
@@ -41,7 +42,8 @@ describe('URL state', () => {
   })
 
   it('ignores invalid values', () => {
-    const { state } = parseUrlState('?n=999&k=7&difficulty=nope&seed=-1&step=x', '')
+    const { state } = parseUrlState('?n=999&k=7&difficulty=nope&seed=-1&step=x&lang=fr', '')
+    expect(state.lang).toBeNull()
     expect(state.n).toBe(DEFAULT_STATE.n)
     expect(state.k).toBe(DEFAULT_STATE.k)
     expect(state.difficulty).toBe(DEFAULT_STATE.difficulty)
@@ -58,6 +60,6 @@ describe('URL state', () => {
   it('warns about a malformed wedding fragment', () => {
     const { state, warnings } = parseUrlState('', '#wedding=%%%')
     expect(state.importedWedding).toBeNull()
-    expect(warnings).toHaveLength(1)
+    expect(warnings).toEqual([{ key: 'error.ignoredLinkWedding', params: { reasonKey: 'error.linkWedding' } }])
   })
 })

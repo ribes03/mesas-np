@@ -1,3 +1,5 @@
+import { LocalizedError } from './errors'
+
 /** A wedding guest. `id` is the guest's index in `Wedding.guests`. */
 export interface Guest {
   id: number
@@ -40,7 +42,7 @@ export function makeWedding(names: string[], pairs: Iterable<readonly [number, n
   const feuds: Feud[] = []
   for (const [x, y] of pairs) {
     if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= n || y >= n) {
-      throw new Error(`Feud ${x}-${y} refers to a guest that does not exist`)
+      throw new LocalizedError('error.unknownGuest', { a: x, b: y })
     }
     if (x === y) continue
     const a = Math.min(x, y)

@@ -17,4 +17,10 @@ describe('search space', () => {
     expect(formatBigCount(9_999_999_999_999n)).toBe('1.00 × 10^13')
     expect(formatBigCount(searchSpaceSize(2, 40))).toBe('1.10 × 10^12')
   })
+
+  it('uses the locale separators', () => {
+    expect(formatBigCount(1_204_551n, 'es-ES')).toBe('1.204.551')
+    expect(formatBigCount(1024n, 'es-ES')).toBe('1.024')
+    expect(formatBigCount(searchSpaceSize(3, 60), 'es-ES')).toBe('4,24 × 10^28')
+  })
 })

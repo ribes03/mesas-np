@@ -1,4 +1,6 @@
 import { DEFAULT_STEP_LIMIT } from '../algorithms/events'
+import { isLanguage, type Language } from '../i18n/languages'
+import { LocalizedError } from './errors'
 import { decodeWeddingCompact, encodeWeddingCompact } from './format'
 import { DIFFICULTIES, type Difficulty } from './generator'
 import type { Wedding } from './types'
@@ -24,6 +26,14 @@ export interface AppState {
   step: number
   /** Present when the wedding was imported from a file instead of generated from a seed. */
   importedWedding: Wedding | null
+  /** UI language from the link, if any. */
+  lang: Language | null
+}
+
+/** Something in the link that was ignored, as a translation key and parameters. */
+export interface UrlWarning {
+  key: string
+  params: Record<string, string | number>
 }
 
 export const DEFAULT_STATE: AppState = {
@@ -36,6 +46,7 @@ export const DEFAULT_STATE: AppState = {
   stepLimit: DEFAULT_STEP_LIMIT,
   step: 0,
   importedWedding: null,
+  lang: null,
 }
 
 function readInt(params: URLSearchParams, key: string, min: number, max: number): number | undefined {
@@ -49,9 +60,9 @@ function readInt(params: URLSearchParams, key: string, min: number, max: number)
  * Reads the state from a query string (`?n=..&k=..`) and fragment (`#wedding=..`).
  * Missing or invalid values fall back to the defaults. `warnings` lists anything ignored.
  */
-export function parseUrlState(search: string, hash: string): { state: AppState; warnings: string[] } {
+export function parseUrlState(search: string, hash: string): { state: AppState; warnings: UrlWarning[] } {
   const params = new URLSearchParams(search)
-  const warnings: string[] = []
+  const warnings: UrlWarning[] = []
   const state: AppState = { ...DEFAULT_STATE }
 
   state.n = readInt(params, 'n', MIN_GUESTS, MAX_GUESTS) ?? state.n
@@ -68,13 +79,17 @@ export function parseUrlState(search: string, hash: string): { state: AppState; 
   // A run never has more than stepLimit + 2 events (the limit, a conflict and done).
   state.step = Math.min(readInt(params, 'step', 0, Number.MAX_SAFE_INTEGER) ?? 0, state.stepLimit + 2)
 
+  const lang = params.get('lang')
+  state.lang = isLanguage(lang) ? lang : null
+
   const fragment = new URLSearchParams(hash.replace(/^#/, ''))
   const encoded = fragment.get('wedding')
   if (encoded) {
     try {
       state.importedWedding = decodeWeddingCompact(encoded)
     } catch (error) {
-      warnings.push(`Ignored the wedding in the link: ${(error as Error).message}`)
+      const reason = error instanceof LocalizedError ? { key: error.key, params: error.params } : null
+      warnings.push({ key: 'error.ignoredLinkWedding', params: reason ? { reasonKey: reason.key, ...reason.params } : {} })
     }
   }
   return { state, warnings }
@@ -100,6 +115,7 @@ export function serializeUrlState(state: AppState): SerializedUrl {
   params.set('heuristic', state.heuristic ? '1' : '0')
   if (state.stepLimit !== DEFAULT_STEP_LIMIT) params.set('limit', String(state.stepLimit))
   if (state.step > 0) params.set('step', String(state.step))
+  if (state.lang) params.set('lang', state.lang)
 
   let hash = ''
   let weddingIncluded = true

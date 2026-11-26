@@ -1,3 +1,5 @@
+import { useI18n } from '../i18n'
+
 interface TimelineProps {
   position: number
   min: number
@@ -12,19 +14,17 @@ interface TimelineProps {
 
 /** Slider over the event log: drag to go back and forth through the search. */
 export function Timeline(props: TimelineProps) {
-  const fmt = (x: number) => x.toLocaleString('en-US')
+  const { t, formatNumber } = useI18n()
+  const position = { position: formatNumber(props.position), total: formatNumber(props.max) }
   return (
-    <section className="panel timeline" aria-label="Timeline">
+    <section className="panel timeline" aria-label={t('timeline.title')}>
       <div className="timeline__head">
-        <h2>Timeline</h2>
-        <span>
-          Step {fmt(props.position)} of {fmt(props.max)}
-          {props.complete ? '' : ' so far'}
-        </span>
+        <h2>{t('timeline.title')}</h2>
+        <span>{t(props.complete ? 'timeline.position' : 'timeline.positionSoFar', position)}</span>
       </div>
       <input
         type="range"
-        aria-label="Position in the event log"
+        aria-label={t('timeline.slider')}
         min={props.min}
         max={Math.max(props.max, props.min)}
         value={props.position}
@@ -33,8 +33,7 @@ export function Timeline(props: TimelineProps) {
       />
       {props.truncated && (
         <p className="note">
-          The log keeps only the last {fmt(props.capacity)} events: steps before {fmt(props.min)} can no longer be
-          revisited (counting goes on).
+          {t('timeline.truncated', { capacity: formatNumber(props.capacity), first: formatNumber(props.min) })}
         </p>
       )}
     </section>

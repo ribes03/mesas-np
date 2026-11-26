@@ -41,9 +41,8 @@ export function* twoTablesRun(wedding: Wedding, k: number): Generator<SolverEven
 
 export const twoTables: Algorithm = {
   id: 'propagation',
-  name: 'Propagation (2 tables only)',
-  description:
-    'Seats a guest at table 1, pushes their enemies to table 2, their enemies to table 1, and so on. Never undoes anything: polynomial time.',
+  nameKey: 'algorithm.propagation.name',
+  descriptionKey: 'algorithm.propagation.description',
   supports: (k) => k === 2,
   complexity: {
     notation: 'O(n + m)',

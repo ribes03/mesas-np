@@ -1,15 +1,17 @@
 import type { ReactNode } from 'react'
+import { useI18n } from '../i18n'
+import { RichText } from './RichText'
 
 export interface AlgorithmOption {
   id: string
+  /** Already translated. */
   name: string
   description: string
   supported: boolean
   usesHeuristic: boolean
-  /** Big-O notation, e.g. "O(n + m)", or the "no proven bound" text. */
+  /** Big-O notation, e.g. "O(n + m)", or the translated "no proven bound". */
   notation: string
   kind: 'polynomial' | 'exponential'
-  kindLabel: string
   /** One sentence: why this bound. */
   explanation: string
 }
@@ -29,10 +31,10 @@ interface ControlsProps {
   /** Set when the wedding was imported; generator settings are then inactive. */
   importedLabel: string | null
   minGuests: number
+  maxGuests: number
+  maxStepLimit: number
   /** How the bounds change after the guest count changed, if it just did. */
   guestsNote: string | null
-  maxStepLimit: number
-  maxGuests: number
   tableChoices: number[]
   algorithms: AlgorithmOption[]
   playing: boolean
@@ -40,7 +42,8 @@ interface ControlsProps {
   atEnd: boolean
   canStepBack: boolean
   speed: number
-  speedLabel: string
+  /** Events per second, or Infinity for "max". */
+  rate: number
   manualMode: boolean
   onChange: (patch: Partial<WeddingSettings>) => void
   onNewWedding: () => void
@@ -55,23 +58,26 @@ interface ControlsProps {
   children?: ReactNode
 }
 
+const DIFFICULTIES = ['easy', 'hard', 'impossible'] as const
+
 export function Controls(props: ControlsProps) {
+  const { t, formatNumber } = useI18n()
   const { settings, importedLabel, algorithms, playing, busy, manualMode, onChange } = props
   const current = algorithms.find((a) => a.id === settings.algorithm)
   const locked = busy || manualMode
 
   return (
-    <aside className="panel controls" aria-label="Controls">
+    <aside className="panel controls" aria-label={t('controls.label')}>
       <section>
-        <h2>Wedding</h2>
+        <h2>{t('controls.wedding')}</h2>
         {importedLabel && (
           <p className="note">
-            Imported: <strong>{importedLabel}</strong>. Change any setting below to go back to a generated wedding.
+            <RichText text={t('controls.imported', { label: importedLabel })} />
           </p>
         )}
         <label className="field">
           <span>
-            Guests <output>{settings.n}</output>
+            {t('controls.guests')} <output>{settings.n}</output>
           </span>
           <input
             type="range"
@@ -88,8 +94,8 @@ export function Controls(props: ControlsProps) {
           )}
         </label>
         <div className="field">
-          <span>Tables</span>
-          <div className="segmented" role="radiogroup" aria-label="Tables">
+          <span>{t('controls.tables')}</span>
+          <div className="segmented" role="radiogroup" aria-label={t('controls.tables')}>
             {props.tableChoices.map((k) => (
               <button
                 key={k}
@@ -106,9 +112,9 @@ export function Controls(props: ControlsProps) {
           </div>
         </div>
         <div className="field">
-          <span>Difficulty</span>
-          <div className="segmented" role="radiogroup" aria-label="Difficulty">
-            {(['easy', 'hard', 'impossible'] as const).map((d) => (
+          <span>{t('controls.difficulty')}</span>
+          <div className="segmented" role="radiogroup" aria-label={t('controls.difficulty')}>
+            {DIFFICULTIES.map((d) => (
               <button
                 key={d}
                 type="button"
@@ -118,14 +124,14 @@ export function Controls(props: ControlsProps) {
                 disabled={busy}
                 onClick={() => onChange({ difficulty: d })}
               >
-                {d}
+                {t(`difficulty.${d}`)}
               </button>
             ))}
           </div>
         </div>
         <div className="field field--row">
           <label>
-            <span>Seed</span>
+            <span>{t('controls.seed')}</span>
             <input
               type="number"
               min={0}
@@ -138,15 +144,15 @@ export function Controls(props: ControlsProps) {
             />
           </label>
           <button type="button" onClick={props.onNewWedding} disabled={busy}>
-            New wedding
+            {t('controls.newWedding')}
           </button>
         </div>
       </section>
 
       <section>
-        <h2>Method</h2>
+        <h2>{t('controls.method')}</h2>
         <label className="field">
-          <span className="visually-hidden">Method</span>
+          <span className="visually-hidden">{t('controls.method')}</span>
           <select
             value={settings.algorithm}
             disabled={locked}
@@ -155,7 +161,7 @@ export function Controls(props: ControlsProps) {
             {algorithms.map((a) => (
               <option key={a.id} value={a.id} disabled={!a.supported}>
                 {a.name} · {a.notation}
-                {a.supported ? '' : ` (not for ${settings.k} tables)`}
+                {a.supported ? '' : ` ${t('controls.notForTables', { k: settings.k })}`}
               </option>
             ))}
           </select>
@@ -164,7 +170,9 @@ export function Controls(props: ControlsProps) {
           <div className="method-info">
             <p className="complexity">
               <code>{current.notation}</code>
-              <span className={`badge badge--${current.kind}`}>{current.kindLabel}</span>
+              <span className={`badge badge--${current.kind}`}>
+                {t(current.kind === 'polynomial' ? 'bigO.polynomial' : 'bigO.exponential')}
+              </span>
             </p>
             <p className="note">{current.explanation}</p>
             <p className="note">{current.description}</p>
@@ -177,10 +185,10 @@ export function Controls(props: ControlsProps) {
             disabled={locked || !current?.usesHeuristic}
             onChange={(e) => onChange({ heuristic: e.target.checked })}
           />
-          <span>Heuristic: fewest free tables first (DSATUR)</span>
+          <span>{t('controls.heuristic')}</span>
         </label>
         <label className="field field--inline">
-          <span>Step limit</span>
+          <span>{t('controls.stepLimit')}</span>
           <input
             type="number"
             min={1}
@@ -190,37 +198,44 @@ export function Controls(props: ControlsProps) {
             disabled={locked}
             onChange={(e) => {
               const stepLimit = Number(e.target.value)
-              if (Number.isInteger(stepLimit) && stepLimit >= 1 && stepLimit <= props.maxStepLimit) onChange({ stepLimit })
+              if (Number.isInteger(stepLimit) && stepLimit >= 1 && stepLimit <= props.maxStepLimit) {
+                onChange({ stepLimit })
+              }
             }}
           />
         </label>
       </section>
 
       <section>
-        <h2>Playback</h2>
+        <h2>{t('controls.playback')}</h2>
         <div className="buttons">
           {playing ? (
             <button type="button" className="primary" onClick={props.onPause}>
-              Pause
+              {t('controls.pause')}
             </button>
           ) : (
             <button type="button" className="primary" onClick={props.onPlay} disabled={props.atEnd || locked}>
-              Play
+              {t('controls.play')}
             </button>
           )}
           <button type="button" onClick={props.onStepBack} disabled={!props.canStepBack || locked}>
-            Step back
+            {t('controls.stepBack')}
           </button>
           <button type="button" onClick={props.onStep} disabled={props.atEnd || locked}>
-            Step
+            {t('controls.step')}
           </button>
           <button type="button" onClick={props.onReset} disabled={manualMode}>
-            Reset
+            {t('controls.reset')}
           </button>
         </div>
         <label className="field">
           <span>
-            Speed <output>{props.speedLabel}</output>
+            {t('controls.speed')}{' '}
+            <output>
+              {props.rate === Infinity
+                ? t('controls.speedMax')
+                : t('controls.speedValue', { rate: formatNumber(props.rate) })}
+            </output>
           </span>
           <input
             type="range"
@@ -231,15 +246,15 @@ export function Controls(props: ControlsProps) {
           />
         </label>
         <button type="button" className="wide" onClick={props.onSolve} disabled={props.atEnd || locked}>
-          Solve without animation
+          {t('controls.solve')}
         </button>
       </section>
 
       <section>
-        <h2>Manual mode</h2>
+        <h2>{t('controls.manualMode')}</h2>
         <label className="check">
           <input type="checkbox" checked={manualMode} onChange={(e) => props.onManualMode(e.target.checked)} />
-          <span>Seat guests yourself: click a guest to move them to the next table</span>
+          <span>{t('controls.manualModeHint')}</span>
         </label>
       </section>
       {props.children}

@@ -1,0 +1,203 @@
+import type { Messages } from './en'
+
+/** Spanish texts: the only non-English text allowed in the repository. Must have every key of en.ts. */
+export const es: Messages = {
+  // Page
+  'app.title': 'Mesas de boda: P contra NP',
+  'app.intro':
+    'Sienta a todos los invitados sin que dos enfadados compartan mesa. **Comprobar** un reparto siempre es rápido. **Encontrar** uno con 2 mesas también (hay truco). Con 3 mesas o más, los mejores métodos conocidos explotan de forma exponencial. Míralo pasar.',
+  'app.language': 'Idioma',
+  'app.solving': 'Resolviendo sin animar…',
+  'footer.disclaimerTitle': 'Qué demuestra esta demo y qué no.',
+  'footer.disclaimer':
+    'Que un método vaya rápido en los casos probados aquí es una evidencia empírica, no una demostración. Usa la aplicación para entender cómo funciona un método e intentar romperlo con casos difíciles; una afirmación sobre su coste en el peor caso necesita una prueba matemática aparte.',
+  'footer.version': 'Mesas de boda v{version} · Licencia MIT',
+
+  // Guests
+  'guest.numbered': 'Invitado {number}',
+
+  // Algorithms
+  'algorithm.propagation.name': 'Propagación (solo 2 mesas)',
+  'algorithm.propagation.description':
+    'Sienta a un invitado en la mesa 1, manda a sus enemigos a la 2, a los enemigos de estos a la 1, y así sucesivamente. Nunca deshace nada: tiempo polinómico.',
+  'algorithm.backtracking.name': 'Retroceso',
+  'algorithm.backtracking.description':
+    'Prueba cada mesa para cada invitado y deshace la elección anterior cuando se atasca. Sirve para cualquier número de mesas, pero puede tardar un tiempo exponencial.',
+  'algorithm.greedy.name': 'Voraz (plantilla)',
+  'algorithm.greedy.description': 'Cada invitado ocupa la primera mesa libre y nunca se mueve. Rápido, pero puede rendirse.',
+
+  // Big-O
+  'complexity.verify': 'Comprobar mira cada enfado una vez, así que el trabajo crece al mismo ritmo que el número de enfados.',
+  'complexity.propagation':
+    'Cada invitado se sienta una sola vez y cada enfado se mira un número fijo de veces; nunca se deshace nada.',
+  'complexity.backtracking':
+    'En el peor caso prueba todas las mesas para todos los invitados, k × k × … × k = k^n combinaciones, antes de poder responder.',
+  'complexity.bruteForce': 'Cada uno de los n invitados puede sentarse en cualquiera de las k mesas, así que hay k^n repartos posibles.',
+  'complexity.greedy': 'Cada invitado mira a sus enemigos una vez y ocupa la primera mesa libre, sin deshacer nunca.',
+  'bigO.legend': 'n = invitados · m = enfados · k = mesas',
+  'bigO.polynomial': 'polinómico',
+  'bigO.exponential': 'exponencial',
+  'bigO.noProvenBound': 'sin cota demostrada',
+  'bigO.whatTitle': '¿Qué significa O(…)?',
+  'bigO.whatBody1':
+    'La notación O grande describe cómo crece el número de pasos a medida que la boda se hace más grande, sin tener en cuenta factores constantes.',
+  'bigO.whatBody2':
+    'O(n + m) significa que el trabajo crece en proporción a los invitados más los enfados: el doble de boda, más o menos el doble de trabajo. Eso es polinómico.',
+  'bigO.whatBody3':
+    'O(k^n) significa que cada invitado más multiplica el trabajo por k: con 3 mesas, un invitado más puede triplicarlo. Eso es exponencial.',
+  'bigO.whatBody4':
+    'La separación entre polinómico y exponencial es justo lo que enseña esta demo: es la diferencia entre P y (hasta donde se sabe) los problemas NP-completos.',
+  'growth.change': 'n {from} → {to}:',
+  'growth.grows': '{notation} crece {delta} pasos',
+  'growth.shrinks': '{notation} baja {delta} pasos',
+  'growth.times2': '{notation} se duplica',
+  'growth.times3': '{notation} se triplica',
+  'growth.times4': '{notation} se cuadruplica',
+  'growth.timesN': '{notation} se multiplica por {factor}',
+  'growth.divided2': '{notation} se reduce a la mitad',
+  'growth.divided3': '{notation} se reduce a un tercio',
+  'growth.divided4': '{notation} se reduce a un cuarto',
+  'growth.dividedN': '{notation} se divide entre {factor}',
+  'growth.changes': '{notation} pasa de {before} a {after}',
+
+  // Controls
+  'controls.label': 'Controles',
+  'controls.wedding': 'Boda',
+  'controls.imported': 'Importada: **{label}**. Cambia cualquier ajuste de abajo para volver a una boda generada.',
+  'controls.guests': 'Invitados',
+  'controls.tables': 'Mesas',
+  'controls.difficulty': 'Dificultad',
+  'difficulty.easy': 'fácil',
+  'difficulty.hard': 'difícil',
+  'difficulty.impossible': 'imposible',
+  'controls.seed': 'Semilla',
+  'controls.newWedding': 'Nueva boda',
+  'controls.method': 'Método',
+  'controls.notForTables': '(no sirve para {k} mesas)',
+  'controls.heuristic': 'Heurística: primero quien tenga menos mesas libres (DSATUR)',
+  'controls.stepLimit': 'Límite de pasos',
+  'controls.playback': 'Reproducción',
+  'controls.play': 'Reproducir',
+  'controls.pause': 'Pausa',
+  'controls.stepBack': 'Paso atrás',
+  'controls.step': 'Paso a paso',
+  'controls.reset': 'Reiniciar',
+  'controls.speed': 'Velocidad',
+  'controls.speedValue': '{rate} pasos/s',
+  'controls.speedMax': 'máx.',
+  'controls.solve': 'Resolver sin animar',
+  'controls.manualMode': 'Modo manual',
+  'controls.manualModeHint': 'Sienta tú a los invitados: haz clic en un invitado para pasarlo a la mesa siguiente',
+
+  // Share, import and export
+  'share.title': 'Compartir',
+  'share.copyLink': 'Copiar enlace',
+  'share.copied': 'Enlace copiado (paso {step}).',
+  'share.copyPrompt': 'Copia este enlace:',
+  'share.tooLarge':
+    'Esta boda importada es demasiado grande para caber en un enlace (más de 2.000 caracteres). Expórtala y comparte el archivo.',
+  'io.title': 'Importar / Exportar',
+  'io.import': 'Importar boda…',
+  'io.weddingJson': 'Boda .json',
+  'io.weddingCol': 'Boda .col',
+  'io.seatingPlanJson': 'Reparto .json',
+  'io.formats': 'Bodas: JSON o DIMACS .col (el formato estándar de coloración de grafos).',
+  'io.imported': 'Importado {file}.',
+  'io.importFailed': 'No se pudo importar {file}: {reason}',
+  'io.importedLabel': '{file} ({guests} invitados, {feuds} enfados)',
+  'io.fromLink': 'desde un enlace',
+
+  // Errors raised while reading files and links
+  'error.notJson': 'El archivo no es JSON válido',
+  'error.notObject': 'Se esperaba un objeto JSON',
+  'error.guestsList': '"guests" debe ser una lista de nombres',
+  'error.feudsList': '"feuds" debe ser una lista de parejas [invitado, invitado] por índice',
+  'error.unknownGuest': 'El enfado {a}-{b} menciona a un invitado que no existe',
+  'error.tooManyGuests': 'Demasiados invitados ({count}); el límite es {limit}',
+  'error.tooManyFeuds': 'Demasiados enfados ({count}); el límite es {limit}',
+  'error.dimacsHeader': 'Línea {line}: se esperaba "p edge <nodos> <aristas>"',
+  'error.dimacsNodeCount': 'Línea {line}: número de nodos no válido',
+  'error.dimacsEdgeBeforeHeader': 'Línea {line}: arista antes de la línea "p"',
+  'error.dimacsBadEdge': 'Línea {line}: arista no válida "{edge}"',
+  'error.dimacsMissingHeader': 'Falta la línea "p edge <nodos> <aristas>"',
+  'error.linkWedding': 'La boda del enlace está mal formada',
+  'error.ignoredLinkWedding': 'Se ha ignorado la boda del enlace: {reason}',
+  'error.invalidPlan': 'Error: "{name}" dice haber encontrado un reparto, pero no pasa la comprobación ({reason}).',
+  'error.invalidPlanConflicts': '{count} parejas enfadadas comparten mesa',
+  'error.invalidPlanUnseated': 'hay invitados sin sentar',
+
+  // Hall
+  'hall.label': 'Salón con {guests} invitados y {feuds} enfados',
+  'hall.guestAtTable': '{name}: mesa {table}',
+  'hall.guestUnseated': '{name}: sin sentar',
+
+  // Manual mode
+  'manual.title': 'Modo manual',
+  'manual.seated': 'Sentados {seated} / {total}',
+  'manual.conflicts': 'Conflictos:',
+  'manual.checked': 'Comprobados {count} enfados · {notation}',
+  'manual.valid': '¡Reparto válido! Comprobarlo ha sido inmediato; lo difícil era encontrarlo.',
+  'manual.hint': 'Haz clic en los invitados para cambiarlos de mesa. Las líneas rojas son invitados enfadados en la misma mesa.',
+  'manual.clear': 'Vaciar mesas',
+
+  // Timeline
+  'timeline.title': 'Barra de tiempo',
+  'timeline.position': 'Paso {position} de {total}',
+  'timeline.positionSoFar': 'Paso {position} de {total} por ahora',
+  'timeline.slider': 'Posición en el registro de eventos',
+  'timeline.truncated':
+    'El registro solo guarda los últimos {capacity} eventos: ya no se puede volver a los pasos anteriores al {first} (se sigue contando).',
+
+  // Counters
+  'counters.title': 'Contadores',
+  'counters.seatedNow': 'Sentados ahora',
+  'counters.seatings': 'Veces sentado',
+  'counters.undos': 'Veces deshecho',
+  'counters.steps': 'Pasos',
+  'counters.time': 'Tiempo',
+  'counters.noResult': 'Aún no hay resultado',
+  'result.found': 'Hay reparto',
+  'result.none': 'No hay reparto',
+  'result.limit': 'Límite alcanzado',
+  'counters.possiblePlans': 'Repartos posibles',
+  'counters.bound': 'cota',
+  'counters.worstCase': 'peor caso',
+  'counters.boundBar': 'Pasos usados frente a la cota',
+  'counters.everyPlan': 'Probar todos los repartos: {notation}, {kind}',
+
+  // Experiment
+  'experiment.title': 'Experimento',
+  'experiment.intro':
+    'Para n = {first}, {second}, … hasta el máximo, genera varias bodas **difíciles** por tamaño y cuenta los pasos de cada método. En escala logarítmica, el crecimiento exponencial es una recta ascendente y el polinómico se queda casi plano.',
+  'experiment.upTo': 'Hasta n',
+  'experiment.samples': 'Bodas por tamaño',
+  'experiment.firstSeed': 'Primera semilla',
+  'experiment.stepLimit': 'Límite de pasos por ejecución',
+  'experiment.methods': 'Métodos',
+  'experiment.seriesLabel': '{name}, {k} mesas',
+  'experiment.heuristic': 'Usar la heurística donde se pueda',
+  'experiment.run': 'Lanzar experimento',
+  'experiment.cancel': 'Cancelar',
+  'experiment.exportCsv': 'Exportar CSV',
+  'experiment.running': 'En marcha… {done} / {total} ejecuciones ({percent} %)',
+  'experiment.finished': 'Terminado: {done} ejecuciones.',
+  'experiment.cancelled': 'Cancelado tras {done} ejecuciones.',
+  'experiment.failed': 'Ha fallado.',
+  'experiment.workerFailed': 'El experimento se ha detenido con un error: {reason}',
+  'experiment.scale': 'Escala',
+  'experiment.linear': 'Lineal',
+  'experiment.logarithmic': 'Logarítmica',
+  'experiment.placeholder': 'Lanza el experimento para dibujar la gráfica.',
+  'experiment.hollow':
+    'Puntos huecos: algunas ejecuciones alcanzaron el límite de pasos, así que la mediana real es al menos esa.',
+  'experiment.fitLinear': 'medido ≈ {a}·n',
+  'experiment.fitExponential': 'medido ≈ {c} · {b}^n',
+  'experiment.fitNote':
+    'Los ajustes se miden sobre bodas difíciles aleatorias. La O grande es una cota superior del peor caso, así que los recuentos medidos suelen quedar muy por debajo. Las líneas discontinuas muestran los ajustes.',
+  'chart.label': 'Mediana de pasos frente al número de invitados',
+  'chart.xAxis': 'Invitados (n)',
+  'chart.yAxis': 'Mediana de pasos',
+  'chart.yAxisLog': 'Mediana de pasos (escala logarítmica)',
+  'chart.point': '{series}, n = {n}: mediana {median} pasos',
+  'chart.pointLimited': '{series}, n = {n}: mediana {median} pasos ({limited} ejecuciones alcanzaron el límite)',
+}

@@ -1,5 +1,7 @@
 import { memo } from 'react'
+import { useI18n } from '../i18n'
 import type { Feud, SeatingPlan, Wedding } from '../model/types'
+import { displayGuestName } from './guestName'
 import { tableColor } from './tableColors'
 
 interface HallProps {
@@ -19,10 +21,12 @@ const CENTER = SIZE / 2
 
 /** The wedding as a graph: guests on a circle, feuds as lines, fill colour = table. */
 function HallView({ wedding, plan, activeGuest = null, conflict = null, onGuestClick, overlay }: HallProps) {
+  const { t, formatNumber } = useI18n()
   const n = wedding.guests.length
+  const names = wedding.guests.map((g) => displayGuestName(g.name, t))
   const showNames = n <= 80
   // Leave room outside the ring for the longest name.
-  const longestName = showNames ? Math.max(0, ...wedding.guests.map((g) => g.name.length)) : 0
+  const longestName = showNames ? Math.max(0, ...names.map((name) => name.length)) : 0
   const fontSize = n <= 24 ? 13 : n <= 40 ? 11 : 9
   const ringRadius = CENTER - 34 - longestName * fontSize * 0.6
   const nodeRadius = Math.max(4, Math.min(22, ((Math.PI * ringRadius) / Math.max(n, 1)) * 0.75))
@@ -40,13 +44,12 @@ function HallView({ wedding, plan, activeGuest = null, conflict = null, onGuestC
       <svg
         viewBox={`0 0 ${SIZE} ${SIZE}`}
         role="img"
-        aria-label={`Hall with ${n} guests and ${wedding.feuds.length} feuds`}
+        aria-label={t('hall.label', { guests: formatNumber(n), feuds: formatNumber(wedding.feuds.length) })}
       >
         <g className="feuds">
           {wedding.feuds.map((f) => {
             const p = positions[f.a]
             const q = positions[f.b]
-            const bad = clash(f)
             return (
               <line
                 key={`${f.a}-${f.b}`}
@@ -54,7 +57,7 @@ function HallView({ wedding, plan, activeGuest = null, conflict = null, onGuestC
                 y1={p.y}
                 x2={q.x}
                 y2={q.y}
-                className={bad ? 'feud feud--clash' : 'feud'}
+                className={clash(f) ? 'feud feud--clash' : 'feud'}
                 strokeDasharray={isLastConflict(f) ? '6 4' : undefined}
               />
             )
@@ -65,17 +68,18 @@ function HallView({ wedding, plan, activeGuest = null, conflict = null, onGuestC
             const { x, y, angle } = positions[i]
             const table = plan[i]
             const labelRadius = nodeRadius + 6
-            const lx = x + labelRadius * Math.cos(angle)
-            const ly = y + labelRadius * Math.sin(angle)
             const cos = Math.cos(angle)
             const anchor = cos > 0.3 ? 'start' : cos < -0.3 ? 'end' : 'middle'
+            const label = table
+              ? t('hall.guestAtTable', { name: names[i], table })
+              : t('hall.guestUnseated', { name: names[i] })
             return (
               <g
                 key={guest.id}
                 className={onGuestClick ? 'guest guest--clickable' : 'guest'}
                 onClick={onGuestClick ? () => onGuestClick(i) : undefined}
                 role={onGuestClick ? 'button' : undefined}
-                aria-label={`${guest.name}: ${table ? `table ${table}` : 'not seated'}`}
+                aria-label={label}
               >
                 {activeGuest === i && <circle cx={x} cy={y} r={nodeRadius + 5} className="guest__ring" />}
                 <circle cx={x} cy={y} r={nodeRadius} fill={tableColor(table)} className="guest__node" />
@@ -86,17 +90,17 @@ function HallView({ wedding, plan, activeGuest = null, conflict = null, onGuestC
                 )}
                 {showNames && (
                   <text
-                    x={lx}
-                    y={ly}
+                    x={x + labelRadius * cos}
+                    y={y + labelRadius * Math.sin(angle)}
                     textAnchor={anchor}
                     dominantBaseline="middle"
                     className="guest__name"
                     fontSize={fontSize}
                   >
-                    {guest.name}
+                    {names[i]}
                   </text>
                 )}
-                <title>{`${guest.name}: ${table ? `table ${table}` : 'not seated'}`}</title>
+                <title>{label}</title>
               </g>
             )
           })}

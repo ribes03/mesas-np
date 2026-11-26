@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { useI18n } from '../i18n'
 
 interface ImportExportProps {
   canExportPlan: boolean
@@ -11,17 +12,18 @@ interface ImportExportProps {
 }
 
 export function ImportExport(props: ImportExportProps) {
+  const { t } = useI18n()
   const fileInput = useRef<HTMLInputElement>(null)
   return (
     <section>
-      <h2>Share</h2>
+      <h2>{t('share.title')}</h2>
       <button type="button" className="wide primary" onClick={props.onCopyLink}>
-        Copy link
+        {t('share.copyLink')}
       </button>
-      <h2 className="subhead">Import / Export</h2>
+      <h2 className="subhead">{t('io.title')}</h2>
       <div className="buttons">
         <button type="button" onClick={() => fileInput.current?.click()}>
-          Import wedding…
+          {t('io.import')}
         </button>
         <input
           ref={fileInput}
@@ -35,16 +37,16 @@ export function ImportExport(props: ImportExportProps) {
           }}
         />
         <button type="button" onClick={props.onExportWeddingJson}>
-          Wedding .json
+          {t('io.weddingJson')}
         </button>
         <button type="button" onClick={props.onExportWeddingCol}>
-          Wedding .col
+          {t('io.weddingCol')}
         </button>
         <button type="button" onClick={props.onExportPlan} disabled={!props.canExportPlan}>
-          Seating plan .json
+          {t('io.seatingPlanJson')}
         </button>
       </div>
-      <p className="note">Weddings: JSON or DIMACS .col (the standard graph colouring format).</p>
+      <p className="note">{t('io.formats')}</p>
       {props.message && (
         <p className={props.message.kind === 'error' ? 'error' : 'note note--info'} role="status">
           {props.message.text}

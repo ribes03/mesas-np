@@ -27,9 +27,9 @@ describe('JSON round trip', () => {
   })
 
   it('rejects malformed files', () => {
-    expect(() => weddingFromJson('not json')).toThrow(/valid JSON/)
-    expect(() => weddingFromJson('{"guests": [1], "feuds": []}')).toThrow(/guests/)
-    expect(() => weddingFromJson('{"guests": ["A"], "feuds": [[0, 5]]}')).toThrow(/does not exist/)
+    expect(() => weddingFromJson('not json')).toThrow(/error.notJson/)
+    expect(() => weddingFromJson('{"guests": [1], "feuds": []}')).toThrow(/error.guestsList/)
+    expect(() => weddingFromJson('{"guests": ["A"], "feuds": [[0, 5]]}')).toThrow(/error.unknownGuest/)
   })
 })
 
@@ -51,8 +51,8 @@ describe('DIMACS .col round trip', () => {
   })
 
   it('rejects edges outside the declared node range', () => {
-    expect(() => weddingFromDimacs('p edge 2 1\ne 1 3\n')).toThrow(/invalid edge/)
-    expect(() => weddingFromDimacs('e 1 2\n')).toThrow(/before the "p" line/)
+    expect(() => weddingFromDimacs('p edge 2 1\ne 1 3\n')).toThrow(/error.dimacsBadEdge/)
+    expect(() => weddingFromDimacs('e 1 2\n')).toThrow(/error.dimacsEdgeBeforeHeader/)
   })
 
   it('gives the same verdict after export and import', () => {
@@ -86,8 +86,8 @@ describe('compact URL encoding', () => {
   })
 
   it('rejects absurd guest counts before allocating them', () => {
-    expect(() => decodeWeddingCompact('zzzzzzzz.')).toThrow(/Too many guests/)
-    expect(() => weddingFromDimacs('p edge 99999999 0\n')).toThrow(/Too many guests/)
+    expect(() => decodeWeddingCompact('zzzzzzzz.')).toThrow(/error.tooManyGuests/)
+    expect(() => weddingFromDimacs('p edge 99999999 0\n')).toThrow(/error.tooManyGuests/)
   })
 })
 

@@ -29,7 +29,7 @@ Este documento está en español, pero **todo lo que produzcas va en inglés**:
 - Código: nombres de archivos y carpetas, tipos, funciones, variables, valores de los eventos, parámetros de la URL, claves de los JSON.
 - Comentarios, nombres y descripciones de los tests, mensajes de commit, README y `DECISIONS.md`.
 
-No debe quedar ningún identificador ni texto en español en el repositorio, salvo este `SPEC.md`.
+No debe quedar ningún identificador ni texto en español en el repositorio, salvo este `SPEC.md` y el archivo de traducción al español de la interfaz (`src/i18n/es.ts`, ver "Interfaz en inglés y español").
 
 ### Glosario
 
@@ -63,6 +63,42 @@ Usa siempre estos términos, tanto en pantalla como en el código:
 | Barra de tiempo | Timeline |
 | Copiar enlace | Copy link |
 | Importar / exportar | Import / Export |
+
+## Interfaz en inglés y español
+
+### Alcance
+
+- Solo se traduce el texto visible por el usuario. El código, los identificadores, los nombres de archivo, los comentarios, los tests, los mensajes de commit, el README y `DECISIONS.md` siguen en inglés.
+- La regla "ningún texto en otro idioma que no sea inglés en el repositorio" tiene una única excepción: el archivo de traducción al español.
+
+### Implementación
+
+Sin librería de i18n.
+
+- `src/i18n/en.ts` y `src/i18n/es.ts`: diccionarios planos con las mismas claves. `en.ts` define el tipo de las claves; `es.ts` debe cumplirlo, de modo que una clave que falte es un error de TypeScript.
+- `src/i18n/index.ts`: una pequeña función `t(key, params?)` con interpolación de marcadores `{name}`, y un contexto/hook de React para el idioma actual.
+- Ningún texto visible escrito a mano en los componentes. Incluye aria-labels, títulos, tooltips, etiquetas de ejes y leyendas de la gráfica, mensajes de error, los textos de O grande y el `<title>` de la página.
+- Los algoritmos exponen claves de traducción, no texto: `nameKey`, `descriptionKey`, `complexity.explanationKey`. La interfaz `Algorithm` y `TEMPLATE.ts` se actualizan en consecuencia. La notación O grande ("O(n + m)") no se traduce.
+- Los números se formatean con `Intl.NumberFormat` según el idioma (1,204,551 en inglés; 1.204.551 en español).
+- Los nombres de la lista fija de invitados son iguales en los dos idiomas. Más allá de la lista: "Guest 31" / "Invitado 31".
+
+### Elección del idioma
+
+- Un selector EN / ES visible en la cabecera.
+- Idioma inicial, por este orden: parámetro `lang` de la URL, la elección guardada en localStorage (acceso envuelto en try/catch) y el idioma del navegador (español si empieza por "es"; si no, inglés).
+- `lang` forma parte del enlace compartible, así que un enlace copiado se abre en el idioma de quien lo envía.
+- Cambiar de idioma no reinicia la boda, la ejecución, los contadores ni la posición de la barra de tiempo.
+- El atributo `lang` de `<html>` se ajusta al idioma.
+
+### Lo que NO se traduce, para que archivos y enlaces sigan siendo intercambiables
+
+- Nombres y valores de los parámetros de la URL (`difficulty=hard`, ids de algoritmos, valores de resultado).
+- Claves JSON, cabeceras y valores de los CSV, archivos DIMACS `.col`.
+- Tipos de evento y códigos de resultado en el código (`'seat'`, `'unseat'`, `'found'`, `'none'`, `'limit'`).
+
+### Terminología en español
+
+En `es.ts` se usan de forma coherente los términos de la columna izquierda del glosario de este documento (Boda, Invitado, Enfado, Mesa, Reparto, Salón, etc.).
 
 ## Stack
 
@@ -290,8 +326,9 @@ Incluir en el README y en un texto breve de la propia página: que un algoritmo 
 9. Exportar una boda a `.col`, importarla de nuevo y resolverla da el mismo veredicto. Hay tests de ida y vuelta para JSON y `.col`.
 10. `npm run preview` sirve `dist/` correctamente, también copiando `dist/` a una subcarpeta.
 11. Añadir un algoritmo siguiendo `TEMPLATE.ts` lo hace aparecer en el selector y en el Experimento sin tocar `ui/`.
-12. No queda español en el repositorio fuera de `SPEC.md`: ni en identificadores, ni en nombres de archivo, ni en textos de pantalla, ni en comentarios.
+12. No queda español en el repositorio fuera de `SPEC.md` y `src/i18n/es.ts`: ni en identificadores, ni en nombres de archivo, ni en textos de pantalla, ni en comentarios.
 13. Todo método muestra su notación y su tipo; los contadores muestran la cota evaluada para la boda actual; el Experimento muestra el crecimiento ajustado de ambas series. Hay tests de `complexity.evaluate` en los algoritmos incluidos y de los dos ajustes.
+14. La interfaz está disponible en inglés y en español: selector EN / ES en la cabecera, `lang` en el enlace compartido, y cambiar de idioma no reinicia nada.
 
 ## Entorno: WSL2
 

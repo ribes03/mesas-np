@@ -103,9 +103,8 @@ export function* backtrackingRun(
 
 export const backtracking: Algorithm = {
   id: 'backtracking',
-  name: 'Backtracking',
-  description:
-    'Tries every table for each guest and undoes the previous choice when stuck. Works for any number of tables, but can take exponential time.',
+  nameKey: 'algorithm.backtracking.name',
+  descriptionKey: 'algorithm.backtracking.description',
   supports: (k) => k >= 1,
   usesHeuristic: true,
   complexity: {

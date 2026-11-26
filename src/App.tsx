@@ -6,19 +6,26 @@ import {
   substitute,
   VERIFY_COMPLEXITY,
 } from './algorithms/complexity'
-import type { Complexity } from './algorithms/events'
 import { ALGORITHMS, defaultAlgorithmFor, findAlgorithm } from './algorithms/registry'
 import { isComplete, isValidSeatingPlan, verify } from './algorithms/verify'
+import { defaultSeries } from './experiment/runExperiment'
+import {
+  createI18n,
+  detectLanguage,
+  I18nContext,
+  LANGUAGES,
+  readStoredLanguage,
+  storeLanguage,
+  type I18n,
+  type Language,
+  type Params,
+} from './i18n'
+import { LocalizedError } from './model/errors'
+import { parseWeddingFile, seatingPlanToJson, weddingToDimacs, weddingToJson } from './model/format'
 import { generateByDifficulty } from './model/generator'
 import { randomSeed } from './model/random'
 import { formatBigCount, searchSpaceSize } from './model/searchSpace'
 import { UNSEATED, type Wedding } from './model/types'
-import {
-  parseWeddingFile,
-  seatingPlanToJson,
-  weddingToDimacs,
-  weddingToJson,
-} from './model/format'
 import {
   MAX_GUESTS,
   MAX_STEP_LIMIT,
@@ -30,14 +37,13 @@ import {
 } from './model/urlState'
 import { Player } from './player/player'
 import { Controls, type AlgorithmOption, type WeddingSettings } from './ui/Controls'
-import { t } from './i18n'
-import { Counters, type BoundDisplay } from './ui/Counters'
-import { defaultSeries } from './experiment/runExperiment'
+import { Counters } from './ui/Counters'
 import { downloadText } from './ui/download'
 import { Experiment, type SeriesOption } from './ui/Experiment'
-import { ImportExport } from './ui/ImportExport'
 import { formatDuration } from './ui/formatDuration'
 import { Hall } from './ui/Hall'
+import { ImportExport } from './ui/ImportExport'
+import { RichText } from './ui/RichText'
 import { Timeline } from './ui/Timeline'
 
 type Mode = 'idle' | 'playing' | 'solving'
@@ -53,23 +59,13 @@ function resolveAlgorithm(id: string, k: number) {
   return algorithm && algorithm.supports(k) ? algorithm : defaultAlgorithmFor(k)
 }
 
-/** The bound of a method for this wedding, with the arithmetic spelled out. */
-function describeBound(c: Complexity, n: number, m: number, k: number, steps: number): BoundDisplay {
-  const proven = isProven(c)
-  const value = proven ? c.evaluate(n, m, k) : 0n
-  return {
-    label: t(c.kind === 'polynomial' ? 'counters.bound' : 'counters.worstCase'),
-    notation: proven ? c.notation : t('bigO.noProvenBound'),
-    expression: proven ? substitute(c.notation, { n, m, k }) : null,
-    valueText: formatBigCount(value),
-    approximate: value.toString().length > 12,
-    ratio: proven && c.kind === 'polynomial' && value > 0n ? steps / Number(value) : null,
-    barLabel: t('counters.boundBar'),
-  }
-}
-
 /** "n 40 → 41: O(n + m) grows by 3 steps; O(3^n) triples", for every distinct bound. */
-function describeGrowth(from: { n: number; m: number }, to: { n: number; m: number }, k: number): string {
+function describeGrowth(
+  from: { n: number; m: number },
+  to: { n: number; m: number },
+  k: number,
+  { t, formatNumber, locale }: I18n,
+): string {
   const seen = new Set<string>()
   const parts: string[] = []
   for (const c of ALGORITHMS.map((a) => a.complexity).filter(isProven)) {
@@ -77,19 +73,19 @@ function describeGrowth(from: { n: number; m: number }, to: { n: number; m: numb
     seen.add(c.notation)
     const g = boundGrowth(c, from, to, k)
     const notation = c.kind === 'exponential' ? substitute(c.notation, { k }, true) : c.notation
-    const fmt = (x: bigint) => x.toLocaleString('en-US')
     if (c.kind === 'polynomial') {
       const key = g.delta >= 0n ? 'growth.grows' : 'growth.shrinks'
-      parts.push(t(key, { notation, delta: fmt(g.delta < 0n ? -g.delta : g.delta) }))
+      parts.push(t(key, { notation, delta: formatNumber(g.delta < 0n ? -g.delta : g.delta) }))
     } else if (g.factor !== null && g.factor > 0n) {
       const key = g.factor <= 4n ? `growth.times${g.factor}` : 'growth.timesN'
-      parts.push(t(key, { notation, factor: fmt(g.factor) }))
+      parts.push(t(key, { notation, factor: formatNumber(g.factor) }))
     } else if (g.factor !== null) {
       const factor = -g.factor
       const key = factor <= 4n ? `growth.divided${factor}` : 'growth.dividedN'
-      parts.push(t(key, { notation, factor: fmt(factor) }))
+      parts.push(t(key, { notation, factor: formatNumber(factor) }))
     } else {
-      parts.push(t('growth.changes', { notation, before: formatBigCount(g.before), after: formatBigCount(g.after) }))
+      const before = formatBigCount(g.before, locale)
+      parts.push(t('growth.changes', { notation, before, after: formatBigCount(g.after, locale) }))
     }
   }
   return `${t('growth.change', { from: from.n, to: to.n })} ${parts.join('; ')}`
@@ -101,34 +97,48 @@ interface Session {
   runId: number
 }
 
-/** Every (algorithm, tables) pair the Experiment can chart, straight from the registry. */
-const defaults = defaultSeries(ALGORITHMS)
-const SERIES_OPTIONS: SeriesOption[] = ALGORITHMS.flatMap((a) =>
-  TABLE_CHOICES.filter((k) => a.supports(k)).map((k) => ({
-    algorithmId: a.id,
-    k,
-    label: `${a.name}, ${k} tables`,
-    notation: isProven(a.complexity) ? a.complexity.notation : t('bigO.noProvenBound'),
-    kind: a.complexity.kind,
-    defaultOn: defaults.some((d) => d.algorithmId === a.id && d.k === k),
-  })),
-)
-type Message = { text: string; kind: 'info' | 'error' } | null
+/**
+ * A message for the user, kept as translation keys so it follows language changes.
+ * `reason` is a nested message (e.g. why an import failed).
+ */
+interface Message {
+  kind: 'info' | 'error'
+  key: string
+  params?: Params
+  reason?: { key: string; params?: Params; raw?: string }
+}
+
+function messageText(message: Message, t: I18n['t']): string {
+  const reason = message.reason ? (message.reason.raw ?? t(message.reason.key, message.reason.params)) : undefined
+  return t(message.key, reason === undefined ? message.params : { ...message.params, reason })
+}
 
 /** State from the address bar, read once when the page opens. */
 const initialUrl = parseUrlState(window.location.search, window.location.hash)
+const initialLanguage = detectLanguage({
+  urlLang: initialUrl.state.lang,
+  stored: readStoredLanguage(),
+  browser: navigator.language,
+})
 
 export default function App() {
+  const [language, setLanguage] = useState<Language>(initialLanguage)
+  const i18n = useMemo(() => createI18n(language), [language])
+  const { t, formatNumber, locale } = i18n
   const [settings, setSettings] = useState<WeddingSettings>(() => {
     const { n, k, difficulty, seed, algorithm, heuristic, stepLimit } = initialUrl.state
     return { n, k, difficulty, seed, algorithm, heuristic, stepLimit }
   })
-  const [imported, setImported] = useState<{ wedding: Wedding; label: string } | null>(() =>
-    initialUrl.state.importedWedding ? { wedding: initialUrl.state.importedWedding, label: 'from link' } : null,
+  // `fileName` is null when the wedding came from a link.
+  const [imported, setImported] = useState<{ wedding: Wedding; fileName: string | null } | null>(() =>
+    initialUrl.state.importedWedding ? { wedding: initialUrl.state.importedWedding, fileName: null } : null,
   )
-  const [message, setMessage] = useState<Message>(() =>
-    initialUrl.warnings.length ? { text: initialUrl.warnings.join(' '), kind: 'error' } : null,
-  )
+  const [message, setMessage] = useState<Message | null>(() => {
+    const warning = initialUrl.warnings[0]
+    if (!warning) return null
+    const { reasonKey, ...reasonParams } = warning.params
+    return { kind: 'error', key: warning.key, reason: { key: String(reasonKey ?? ''), params: reasonParams } }
+  })
   const [runId, setRunId] = useState(0)
   const [growthFrom, setGrowthFrom] = useState<{ n: number; m: number } | null>(null)
   const [modeState, setModeState] = useState<{ session: Session | null; mode: Mode }>({ session: null, mode: 'idle' })
@@ -222,12 +232,24 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+
+  // The page language: <html lang>, the tab title and the saved choice.
+  useEffect(() => {
+    document.documentElement.lang = language
+    document.title = t('app.title')
+  }, [language, t])
+  const changeLanguage = (next: Language) => {
+    setLanguage(next)
+    storeLanguage(next)
+  }
+
   // Keep the address bar in step with the settings (the timeline position is added by Copy link).
   const appState = (step: number): AppState => ({
     ...settings,
     algorithm: algorithm.id,
     step,
     importedWedding,
+    lang: language,
   })
   const { search: urlSearch, hash: urlHash } = serializeUrlState(appState(0))
   useEffect(() => {
@@ -237,18 +259,15 @@ export default function App() {
   const copyLink = async () => {
     const { search, hash, weddingIncluded } = serializeUrlState(appState(player.position))
     if (!weddingIncluded) {
-      setMessage({
-        text: 'This imported wedding is too large to fit in a link (over 2,000 characters). Export it and share the file instead.',
-        kind: 'error',
-      })
+      setMessage({ kind: 'error', key: 'share.tooLarge' })
       return
     }
     const url = `${window.location.origin}${window.location.pathname}${search}${hash}`
     try {
       await navigator.clipboard.writeText(url)
-      setMessage({ text: `Link copied (step ${player.position.toLocaleString('en-US')}).`, kind: 'info' })
+      setMessage({ kind: 'info', key: 'share.copied', params: { step: formatNumber(player.position) } })
     } catch {
-      window.prompt('Copy this link:', url)
+      window.prompt(t('share.copyPrompt'), url)
     }
   }
 
@@ -258,10 +277,12 @@ export default function App() {
   const importFile = async (file: File) => {
     try {
       const parsed = parseWeddingFile(file.name, await file.text())
-      setImported({ wedding: parsed, label: `${file.name} (${parsed.guests.length} guests, ${parsed.feuds.length} feuds)` })
-      setMessage({ text: `Imported ${file.name}.`, kind: 'info' })
+      setImported({ wedding: parsed, fileName: file.name })
+      setMessage({ kind: 'info', key: 'io.imported', params: { file: file.name } })
     } catch (e) {
-      setMessage({ text: `Could not import ${file.name}: ${(e as Error).message}`, kind: 'error' })
+      const reason =
+        e instanceof LocalizedError ? { key: e.key, params: e.params } : { key: '', raw: (e as Error).message }
+      setMessage({ kind: 'error', key: 'io.importFailed', params: { file: file.name }, reason })
     }
   }
 
@@ -310,189 +331,228 @@ export default function App() {
   let error: string | null = null
   if (player.result === 'found' && !isValidSeatingPlan(wedding, player.plan, k)) {
     const conflicts = verify(wedding, player.plan).length
-    error = `Error: "${algorithm.name}" claims a seating plan, but it fails the check (${
-      isComplete(wedding, player.plan, k) ? `${conflicts} feuding pairs share a table` : 'some guests are not seated'
-    }).`
+    const reason = isComplete(wedding, player.plan, k)
+      ? t('error.invalidPlanConflicts', { count: formatNumber(conflicts) })
+      : t('error.invalidPlanUnseated')
+    error = t('error.invalidPlan', { name: t(algorithm.nameKey), reason })
   }
 
   const algorithmOptions: AlgorithmOption[] = ALGORITHMS.map((a) => ({
     id: a.id,
-    name: a.name,
-    description: a.description,
+    name: t(a.nameKey),
+    description: t(a.descriptionKey),
     supported: a.supports(k),
     usesHeuristic: a.usesHeuristic ?? false,
     notation: isProven(a.complexity) ? a.complexity.notation : t('bigO.noProvenBound'),
     kind: a.complexity.kind,
-    kindLabel: t(a.complexity.kind === 'polynomial' ? 'bigO.polynomial' : 'bigO.exponential'),
     explanation: t(a.complexity.explanationKey),
   }))
+  // Every (algorithm, tables) pair the Experiment can chart, straight from the registry.
+  const seriesOptions: SeriesOption[] = useMemo(() => {
+    const defaults = defaultSeries(ALGORITHMS)
+    return ALGORITHMS.flatMap((a) =>
+      TABLE_CHOICES.filter((k) => a.supports(k)).map((k) => ({
+        algorithmId: a.id,
+        k,
+        label: t('experiment.seriesLabel', { name: t(a.nameKey), k }),
+        notation: isProven(a.complexity) ? a.complexity.notation : t('bigO.noProvenBound'),
+        kind: a.complexity.kind,
+        defaultOn: defaults.some((d) => d.algorithmId === a.id && d.k === k),
+      })),
+    )
+  }, [t])
   const guests = wedding.guests.length
   const feuds = wedding.feuds.length
   const guestsNote =
-    growthFrom && !imported && growthFrom.n !== guests ? describeGrowth(growthFrom, { n: guests, m: feuds }, k) : null
+    growthFrom && !imported && growthFrom.n !== guests ? describeGrowth(growthFrom, { n: guests, m: feuds }, k, i18n) : null
 
   const lastEvent = player.lastEvent()
   const activeGuest = manualMode ? null : lastEvent && 'guest' in lastEvent ? lastEvent.guest : null
   const plan = manualMode ? manualPlan : [...player.plan]
-  const searchSpace = formatBigCount(searchSpaceSize(k, wedding.guests.length))
+  const formatBig = (value: bigint) => formatBigCount(value, locale)
+  const importedLabel = imported
+    ? imported.fileName
+      ? t('io.importedLabel', { file: imported.fileName, guests: formatNumber(guests), feuds: formatNumber(feuds) })
+      : t('io.fromLink')
+    : null
 
   return (
-    <div className="app">
-      <header className="masthead">
-        <h1>Wedding Tables: P vs NP</h1>
-        <p>
-          Seat every guest so that no two feuding guests share a table. <strong>Checking</strong> a seating plan is
-          always fast. <strong>Finding</strong> one with 2 tables is fast too (there is a trick). With 3 or more
-          tables, the best known methods blow up exponentially. Watch it happen.
-        </p>
-      </header>
+    <I18nContext.Provider value={i18n}>
+      <div className="app">
+        <header className="masthead">
+          <div className="masthead__top">
+            <h1>{t('app.title')}</h1>
+            <div className="segmented language-switch" role="radiogroup" aria-label={t('app.language')}>
+              {LANGUAGES.map((l) => (
+                <button
+                  key={l}
+                  type="button"
+                  role="radio"
+                  lang={l}
+                  aria-checked={language === l}
+                  className={language === l ? 'active' : ''}
+                  onClick={() => changeLanguage(l)}
+                >
+                  {l.toUpperCase()}
+                </button>
+              ))}
+            </div>
+          </div>
+          <p>
+            <RichText text={t('app.intro')} />
+          </p>
+        </header>
 
-      <div className="legend-bar">
-        <span>{t('bigO.legend')}</span>
-        <details>
-          <summary>{t('bigO.whatTitle')}</summary>
-          <p>{t('bigO.whatBody1')}</p>
-          <p>{t('bigO.whatBody2')}</p>
-          <p>{t('bigO.whatBody3')}</p>
-          <p>{t('bigO.whatBody4')}</p>
-        </details>
-      </div>
-
-      <main className="layout">
-        <Controls
-          settings={{ ...settings, algorithm: algorithm.id }}
-          importedLabel={imported?.label ?? null}
-          minGuests={MIN_GUESTS}
-          guestsNote={guestsNote}
-          maxStepLimit={MAX_STEP_LIMIT}
-          maxGuests={MAX_GUESTS}
-          tableChoices={TABLE_CHOICES}
-          algorithms={algorithmOptions}
-          playing={mode === 'playing'}
-          busy={mode === 'solving'}
-          atEnd={player.atEnd}
-          canStepBack={player.canStepBack}
-          speed={speed}
-          speedLabel={rate === Infinity ? 'max' : `${rate.toLocaleString('en-US')} steps/s`}
-          manualMode={manualMode}
-          onChange={changeSettings}
-          onNewWedding={() => changeSettings({ seed: randomSeed() })}
-          onPlay={() => setMode('playing')}
-          onPause={() => setMode('idle')}
-          onStep={() => {
-            setMode('idle')
-            player.stepForward()
-            rerender()
-          }}
-          onStepBack={() => {
-            setMode('idle')
-            player.stepBack()
-            rerender()
-          }}
-          onReset={() => setRunId((r) => r + 1)}
-          onSolve={() => setMode('solving')}
-          onSpeed={setSpeed}
-          onManualMode={(on) => {
-            setMode('idle')
-            setManualMode(on)
-          }}
-        >
-          <ImportExport
-            canExportPlan={player.result === 'found' && error === null}
-            message={message}
-            onCopyLink={copyLink}
-            onImport={importFile}
-            onExportWeddingJson={() => downloadText(`${fileStem}.json`, weddingToJson(wedding), 'application/json')}
-            onExportWeddingCol={() => downloadText(`${fileStem}.col`, weddingToDimacs(wedding))}
-            onExportPlan={() =>
-              downloadText(
-                `seating-plan-${fileStem}-k${k}.json`,
-                seatingPlanToJson(wedding, player.plan, k, algorithm.id),
-                'application/json',
-              )
-            }
-          />
-        </Controls>
-
-        <div className="stage">
-          <Hall
-            wedding={wedding}
-            plan={plan}
-            activeGuest={activeGuest}
-            conflict={manualMode ? null : player.lastConflict}
-            onGuestClick={manualMode ? clickGuest : undefined}
-            overlay={mode === 'solving' ? 'Solving without animation…' : null}
-          />
-          {manualMode ? (
-            <section className="panel manual" aria-label="Manual mode">
-              <h2>Manual mode</h2>
-              <p>
-                Seated {manualPlan.filter((t) => t !== UNSEATED).length} / {wedding.guests.length} · Conflicts:{' '}
-                <strong className={manualConflicts.length ? 'warn' : ''}>{manualConflicts.length}</strong>{' '}
-                {manual.plan.length > 0 && (
-                  <>
-                    · {t('manual.checked', { count: feuds.toLocaleString('en-US'), notation: VERIFY_COMPLEXITY.notation })}{' '}
-                    ({formatDuration(manual.checkMs)})
-                  </>
-                )}
-              </p>
-              <p role="status" className={isValidSeatingPlan(wedding, manualPlan, k) ? 'result result--found' : 'note'}>
-                {isValidSeatingPlan(wedding, manualPlan, k)
-                  ? 'Valid seating plan! Checking it was instant; finding it was the hard part.'
-                  : 'Click guests to change their table. Red lines are feuding guests at the same table.'}
-              </p>
-              <button type="button" onClick={() => setManual({ wedding, plan: [], checkMs: 0 })}>
-                Clear seating
-              </button>
-            </section>
-          ) : (
-            <Timeline
-              position={player.position}
-              min={player.logStart}
-              max={player.total}
-              complete={player.exhausted}
-              truncated={player.logTruncated}
-              capacity={player.capacity}
-              disabled={mode === 'solving'}
-              onSeek={seek}
-            />
-          )}
+        <div className="legend-bar">
+          <span>{t('bigO.legend')}</span>
+          <details>
+            <summary>{t('bigO.whatTitle')}</summary>
+            <p>{t('bigO.whatBody1')}</p>
+            <p>{t('bigO.whatBody2')}</p>
+            <p>{t('bigO.whatBody3')}</p>
+            <p>{t('bigO.whatBody4')}</p>
+          </details>
         </div>
 
-        <Counters
-          guests={wedding.guests.length}
-          seated={player.seated}
-          seatings={player.seatings}
-          undos={player.undos}
-          steps={player.position}
-          elapsedMs={session.elapsedMs}
-          result={player.result}
-          k={k}
-          searchSpace={searchSpace}
-          everyPlanText={t('counters.everyPlan', {
-            notation: BRUTE_FORCE_COMPLEXITY.notation,
-            kind: t('bigO.exponential'),
-          })}
-          bound={describeBound(algorithm.complexity, guests, feuds, k, player.position)}
-          error={error}
+        <main className="layout">
+          <Controls
+            settings={{ ...settings, algorithm: algorithm.id }}
+            importedLabel={importedLabel}
+            minGuests={MIN_GUESTS}
+            guestsNote={guestsNote}
+            maxStepLimit={MAX_STEP_LIMIT}
+            maxGuests={MAX_GUESTS}
+            tableChoices={TABLE_CHOICES}
+            algorithms={algorithmOptions}
+            playing={mode === 'playing'}
+            busy={mode === 'solving'}
+            atEnd={player.atEnd}
+            canStepBack={player.canStepBack}
+            speed={speed}
+            rate={rate}
+            manualMode={manualMode}
+            onChange={changeSettings}
+            onNewWedding={() => changeSettings({ seed: randomSeed() })}
+            onPlay={() => setMode('playing')}
+            onPause={() => setMode('idle')}
+            onStep={() => {
+              setMode('idle')
+              player.stepForward()
+              rerender()
+            }}
+            onStepBack={() => {
+              setMode('idle')
+              player.stepBack()
+              rerender()
+            }}
+            onReset={() => setRunId((r) => r + 1)}
+            onSolve={() => setMode('solving')}
+            onSpeed={setSpeed}
+            onManualMode={(on) => {
+              setMode('idle')
+              setManualMode(on)
+            }}
+          >
+            <ImportExport
+              canExportPlan={player.result === 'found' && error === null}
+              message={message && { kind: message.kind, text: messageText(message, t) }}
+              onCopyLink={copyLink}
+              onImport={importFile}
+              onExportWeddingJson={() => downloadText(`${fileStem}.json`, weddingToJson(wedding), 'application/json')}
+              onExportWeddingCol={() => downloadText(`${fileStem}.col`, weddingToDimacs(wedding))}
+              onExportPlan={() =>
+                downloadText(
+                  `seating-plan-${fileStem}-k${k}.json`,
+                  seatingPlanToJson(wedding, player.plan, k, algorithm.id),
+                  'application/json',
+                )
+              }
+            />
+          </Controls>
+
+          <div className="stage">
+            <Hall
+              wedding={wedding}
+              plan={plan}
+              activeGuest={activeGuest}
+              conflict={manualMode ? null : player.lastConflict}
+              onGuestClick={manualMode ? clickGuest : undefined}
+              overlay={mode === 'solving' ? t('app.solving') : null}
+            />
+            {manualMode ? (
+              <section className="panel manual" aria-label={t('manual.title')}>
+                <h2>{t('manual.title')}</h2>
+                <p>
+                  {t('manual.seated', {
+                    seated: formatNumber(manualPlan.filter((table) => table !== UNSEATED).length),
+                    total: formatNumber(guests),
+                  })}{' '}
+                  · {t('manual.conflicts')}{' '}
+                  <strong className={manualConflicts.length ? 'warn' : ''}>{formatNumber(manualConflicts.length)}</strong>{' '}
+                  {manual.plan.length > 0 && (
+                    <>
+                      · {t('manual.checked', { count: formatNumber(feuds), notation: VERIFY_COMPLEXITY.notation })} (
+                      {formatDuration(manual.checkMs, formatNumber)})
+                    </>
+                  )}
+                </p>
+                <p role="status" className={isValidSeatingPlan(wedding, manualPlan, k) ? 'result result--found' : 'note'}>
+                  {isValidSeatingPlan(wedding, manualPlan, k) ? t('manual.valid') : t('manual.hint')}
+                </p>
+                <button type="button" onClick={() => setManual({ wedding, plan: [], checkMs: 0 })}>
+                  {t('manual.clear')}
+                </button>
+              </section>
+            ) : (
+              <Timeline
+                position={player.position}
+                min={player.logStart}
+                max={player.total}
+                complete={player.exhausted}
+                truncated={player.logTruncated}
+                capacity={player.capacity}
+                disabled={mode === 'solving'}
+                onSeek={seek}
+              />
+            )}
+          </div>
+
+          <Counters
+            guests={wedding.guests.length}
+            seated={player.seated}
+            seatings={player.seatings}
+            undos={player.undos}
+            steps={player.position}
+            elapsedMs={session.elapsedMs}
+            result={player.result}
+            k={k}
+            searchSpace={searchSpaceSize(k, guests)}
+            everyPlanNotation={BRUTE_FORCE_COMPLEXITY.notation}
+            bound={{
+              kind: algorithm.complexity.kind,
+              notation: isProven(algorithm.complexity) ? algorithm.complexity.notation : null,
+              expression: substitute(algorithm.complexity.notation, { n: guests, m: feuds, k }),
+              value: isProven(algorithm.complexity) ? algorithm.complexity.evaluate(guests, feuds, k) : 0n,
+            }}
+            formatBig={formatBig}
+            error={error}
+          />
+        </main>
+
+        <Experiment
+          seriesOptions={seriesOptions}
+          maxGuests={MAX_GUESTS}
+          maxStepLimit={MAX_STEP_LIMIT}
+          version={__APP_VERSION__}
         />
-      </main>
 
-      <Experiment
-        seriesOptions={SERIES_OPTIONS}
-        maxGuests={MAX_GUESTS}
-        maxStepLimit={MAX_STEP_LIMIT}
-        version={__APP_VERSION__}
-      />
-
-      <footer className="footer">
-        <p>
-          <strong>What this demo shows, and what it doesn't.</strong> A method running fast on the cases tried here
-          is empirical evidence, not a proof. Use the app to learn how a method works and to try to break it with
-          hard cases; a claim about its worst-case cost needs a separate mathematical proof.
-        </p>
-        <p className="version">Wedding Tables v{__APP_VERSION__} · MIT License</p>
-      </footer>
-    </div>
+        <footer className="footer">
+          <p>
+            <strong>{t('footer.disclaimerTitle')}</strong> {t('footer.disclaimer')}
+          </p>
+          <p className="version">{t('footer.version', { version: __APP_VERSION__ })}</p>
+        </footer>
+      </div>
+    </I18nContext.Provider>
   )
 }

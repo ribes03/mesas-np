@@ -10,7 +10,8 @@ import {
   type ExperimentSeries,
 } from '../experiment/runExperiment'
 import { exponentialFit, linearFit } from '../experiment/fit'
-import { t } from '../i18n'
+import { useI18n } from '../i18n'
+import { RichText } from './RichText'
 import { downloadText } from './download'
 import { ExperimentChart, type ChartSeries } from './ExperimentChart'
 
@@ -35,14 +36,19 @@ const SERIES_COLORS = ['#2f5bd3', '#c62828', '#1a7f4b', '#8e44ad', '#b35c00', '#
 type Status = 'idle' | 'running' | 'finished' | 'cancelled' | 'failed'
 
 /** 3 significant digits, switching to scientific notation for tiny or huge values. */
-function formatCoefficient(c: number): string {
-  return c >= 0.01 && c < 1e6 ? String(+c.toPrecision(3)) : c.toExponential(2)
+function formatCoefficient(c: number, formatNumber: (value: number, fractionDigits?: number) => string): string {
+  if (c >= 0.01 && c < 1e6) {
+    const digits = Math.max(0, 2 - Math.floor(Math.log10(c)))
+    return formatNumber(+c.toPrecision(3), digits)
+  }
+  return c.toExponential(2)
 }
 
 const keyOf = (s: ExperimentSeries) => `${s.algorithmId}@${s.k}`
 
 /** Runs many hard weddings per size in a Web Worker and charts the median number of steps. */
 export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: ExperimentProps) {
+  const { t, formatNumber } = useI18n()
   const [maxN, setMaxN] = useState(DEFAULT_EXPERIMENT.maxN)
   const [samples, setSamples] = useState(DEFAULT_EXPERIMENT.samples)
   const [baseSeed, setBaseSeed] = useState(DEFAULT_EXPERIMENT.baseSeed)
@@ -53,7 +59,7 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
   )
   const [scale, setScale] = useState<'linear' | 'log'>('log')
   const [status, setStatus] = useState<Status>('idle')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null) // raw reason; translated when shown
   const [progress, setProgress] = useState({ done: 0, total: 0 })
   const [rows, setRows] = useState<ExperimentRow[]>([])
   const [config, setConfig] = useState<ExperimentConfig | null>(null)
@@ -94,7 +100,7 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
       }
     }
     w.onerror = (event) => {
-      setError(event.message || 'The experiment worker failed')
+      setError(event.message || '?')
       setStatus('failed')
     }
     w.postMessage({ type: 'start', config: next } satisfies ExperimentRequest)
@@ -116,12 +122,12 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
       let fit: ChartSeries['fit'] = null
       if (fitPoints.length >= 2 && option?.kind === 'polynomial') {
         const a = linearFit(fitPoints)
-        if (Number.isFinite(a)) fit = { text: t('experiment.fitLinear', { a: a.toFixed(2) }), at: (x) => a * x }
+        if (Number.isFinite(a)) fit = { text: t('experiment.fitLinear', { a: formatNumber(a, 2) }), at: (x) => a * x }
       } else if (fitPoints.length >= 2 && option?.kind === 'exponential') {
         const { c, b } = exponentialFit(fitPoints)
         if (Number.isFinite(b)) {
           fit = {
-            text: t('experiment.fitExponential', { c: formatCoefficient(c), b: b.toFixed(2) }),
+            text: t('experiment.fitExponential', { c: formatCoefficient(c, formatNumber), b: formatNumber(b, 2) }),
             at: (x) => c * b ** x,
           }
         }
@@ -133,27 +139,25 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
         fit,
       }
     })
-  }, [rows, config, seriesOptions])
+  }, [rows, config, seriesOptions, t, formatNumber])
 
   const running = status === 'running'
   const percent = progress.total ? Math.round((100 * progress.done) / progress.total) : 0
   const anyLimited = chartSeries.some((s) => s.points.some((p) => p.limited))
 
   return (
-    <section className="panel experiment" aria-label="Experiment">
+    <section className="panel experiment" aria-label={t('experiment.title')}>
       <div className="experiment__head">
-        <h2>Experiment</h2>
+        <h2>{t('experiment.title')}</h2>
         <p className="note">
-          For n = {MIN_EXPERIMENT_N}, {MIN_EXPERIMENT_N + 2}, … up to the maximum, generate several <em>hard</em>{' '}
-          weddings per size and count the steps each method takes. On a log scale, exponential growth is a rising
-          straight line and polynomial growth stays nearly flat.
+          <RichText text={t('experiment.intro', { first: MIN_EXPERIMENT_N, second: MIN_EXPERIMENT_N + 2 })} />
         </p>
       </div>
       <div className="experiment__body">
         <div className="experiment__settings">
           <label className="field">
             <span>
-              Up to n <output>{maxN}</output>
+              {t('experiment.upTo')} <output>{maxN}</output>
             </span>
             <input
               type="range"
@@ -167,7 +171,7 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
           </label>
           <div className="field field--row">
             <label>
-              <span>Weddings per size</span>
+              <span>{t('experiment.samples')}</span>
               <input
                 type="number"
                 min={1}
@@ -181,7 +185,7 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
               />
             </label>
             <label>
-              <span>First seed</span>
+              <span>{t('experiment.firstSeed')}</span>
               <input
                 type="number"
                 min={0}
@@ -195,7 +199,7 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
             </label>
           </div>
           <label className="field">
-            <span>Step limit per run</span>
+            <span>{t('experiment.stepLimit')}</span>
             <input
               type="number"
               min={1}
@@ -210,7 +214,7 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
             />
           </label>
           <fieldset className="series-picker" disabled={running}>
-            <legend>Methods</legend>
+            <legend>{t('experiment.methods')}</legend>
             {seriesOptions.map((s) => (
               <label key={keyOf(s)} className="check">
                 <input
@@ -228,17 +232,17 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
             ))}
             <label className="check">
               <input type="checkbox" checked={heuristic} onChange={(e) => setHeuristic(e.target.checked)} />
-              <span>Use the heuristic where supported</span>
+              <span>{t('experiment.heuristic')}</span>
             </label>
           </fieldset>
           <div className="buttons">
             {running ? (
               <button type="button" onClick={cancel}>
-                Cancel
+                {t('experiment.cancel')}
               </button>
             ) : (
               <button type="button" className="primary" onClick={start} disabled={selected.size === 0}>
-                Run experiment
+                {t('experiment.run')}
               </button>
             )}
             <button
@@ -248,29 +252,34 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
                 config && downloadText('experiment.csv', experimentCsv(rows, config, version), 'text/csv')
               }
             >
-              Export CSV
+              {t('experiment.exportCsv')}
             </button>
           </div>
           {status !== 'idle' && (
             <div className="progress" role="status">
               <progress value={progress.done} max={progress.total || 1} />
               <span>
-                {status === 'running' && `Running… ${progress.done} / ${progress.total || '?'} runs (${percent}%)`}
-                {status === 'finished' && `Done: ${progress.done} runs.`}
-                {status === 'cancelled' && `Cancelled after ${progress.done} runs.`}
-                {status === 'failed' && 'Failed.'}
+                {status === 'running' &&
+                  t('experiment.running', {
+                    done: formatNumber(progress.done),
+                    total: progress.total ? formatNumber(progress.total) : '?',
+                    percent,
+                  })}
+                {status === 'finished' && t('experiment.finished', { done: formatNumber(progress.done) })}
+                {status === 'cancelled' && t('experiment.cancelled', { done: formatNumber(progress.done) })}
+                {status === 'failed' && t('experiment.failed')}
               </span>
             </div>
           )}
           {error && (
             <p className="error" role="alert">
-              {error}
+              {t('experiment.workerFailed', { reason: error })}
             </p>
           )}
         </div>
         <div className="experiment__chart">
           <div className="experiment__toolbar">
-            <div className="segmented" role="radiogroup" aria-label="Scale">
+            <div className="segmented" role="radiogroup" aria-label={t('experiment.scale')}>
               {(['linear', 'log'] as const).map((s) => (
                 <button
                   key={s}
@@ -280,7 +289,7 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
                   className={scale === s ? 'active' : ''}
                   onClick={() => setScale(s)}
                 >
-                  {s === 'linear' ? 'Linear' : 'Logarithmic'}
+                  {t(s === 'linear' ? 'experiment.linear' : 'experiment.logarithmic')}
                 </button>
               ))}
             </div>
@@ -296,7 +305,7 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
           {config ? (
             <ExperimentChart series={chartSeries} xMin={MIN_EXPERIMENT_N} xMax={config.maxN} scale={scale} />
           ) : (
-            <p className="chart-placeholder">Run the experiment to draw the chart.</p>
+            <p className="chart-placeholder">{t('experiment.placeholder')}</p>
           )}
           {chartSeries.some((s) => s.fit) && (
             <>
@@ -314,9 +323,7 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
             </>
           )}
           {anyLimited && (
-            <p className="note">
-              Hollow points: some runs hit the step limit, so the real median is at least that high.
-            </p>
+            <p className="note">{t('experiment.hollow')}</p>
           )}
         </div>
       </div>

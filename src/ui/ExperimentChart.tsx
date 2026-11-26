@@ -1,3 +1,5 @@
+import { useI18n } from '../i18n'
+
 export interface ChartSeries {
   label: string
   color: string
@@ -29,14 +31,10 @@ function fitSamples(from: number, to: number): number[] {
   return Array.from({ length: steps + 1 }, (_, i) => from + ((to - from) * i) / steps)
 }
 
-function formatTick(value: number): string {
-  if (value >= 1e6) return `${+(value / 1e6).toPrecision(3)}M`
-  if (value >= 1e3) return `${+(value / 1e3).toPrecision(3)}k`
-  return String(value)
-}
-
 /** Median steps against number of guests, hand-drawn in SVG, with a linear or log Y axis. */
 export function ExperimentChart({ series, xMin, xMax, scale }: ExperimentChartProps) {
+  const { t, formatNumber, locale } = useI18n()
+  const compact = new Intl.NumberFormat(locale, { notation: 'compact', maximumSignificantDigits: 3 })
   const allY = series.flatMap((s) => s.points.map((p) => p.y))
   const maxY = Math.max(1, ...allY)
   const plotW = W - M.left - M.right
@@ -60,33 +58,33 @@ export function ExperimentChart({ series, xMin, xMax, scale }: ExperimentChartPr
   for (let v = xMin; v <= xMax; v += xStep) xTicks.push(v)
 
   return (
-    <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Median steps against number of guests">
+    <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('chart.label')}>
       <g className="chart__grid">
-        {yTicks.map((t) => (
-          <g key={t}>
-            <line x1={M.left} x2={W - M.right} y1={y(t)} y2={y(t)} />
-            <text x={M.left - 8} y={y(t)} textAnchor="end" dominantBaseline="middle">
-              {formatTick(t)}
+        {yTicks.map((tick) => (
+          <g key={tick}>
+            <line x1={M.left} x2={W - M.right} y1={y(tick)} y2={y(tick)} />
+            <text x={M.left - 8} y={y(tick)} textAnchor="end" dominantBaseline="middle">
+              {compact.format(tick)}
             </text>
           </g>
         ))}
-        {xTicks.map((t) => (
-          <text key={t} x={x(t)} y={H - M.bottom + 18} textAnchor="middle">
-            {t}
+        {xTicks.map((tick) => (
+          <text key={tick} x={x(tick)} y={H - M.bottom + 18} textAnchor="middle">
+            {tick}
           </text>
         ))}
       </g>
       <line className="chart__axis" x1={M.left} x2={W - M.right} y1={M.top + plotH} y2={M.top + plotH} />
       <line className="chart__axis" x1={M.left} x2={M.left} y1={M.top} y2={M.top + plotH} />
       <text className="chart__label" x={M.left + plotW / 2} y={H - 8} textAnchor="middle">
-        Guests (n)
+        {t('chart.xAxis')}
       </text>
       <text
         className="chart__label"
         transform={`translate(16 ${M.top + plotH / 2}) rotate(-90)`}
         textAnchor="middle"
       >
-        Median steps{scale === 'log' ? ' (log scale)' : ''}
+        {t(scale === 'log' ? 'chart.yAxisLog' : 'chart.yAxis')}
       </text>
       {series.map(
         (s) =>
@@ -126,9 +124,12 @@ export function ExperimentChart({ series, xMin, xMax, scale }: ExperimentChartPr
               strokeWidth={2}
             >
               <title>
-                {`${s.label}, n = ${p.x}: median ${p.y.toLocaleString('en-US')} steps${
-                  p.limited ? ` (${p.limited} runs hit the step limit)` : ''
-                }`}
+                {t(p.limited ? 'chart.pointLimited' : 'chart.point', {
+                  series: s.label,
+                  n: p.x,
+                  median: formatNumber(p.y, Number.isInteger(p.y) ? 0 : 1),
+                  limited: p.limited,
+                })}
               </title>
             </circle>
           ))}

@@ -1,5 +1,33 @@
-/** English texts. This dictionary defines the set of keys every language must provide. */
+/**
+ * English texts. This dictionary defines the set of keys: every other language must provide
+ * exactly these keys (see es.ts). `{name}` marks a placeholder; `**text**` marks bold text.
+ */
 export const en = {
+  // Page
+  'app.title': 'Wedding Tables: P vs NP',
+  'app.intro':
+    'Seat every guest so that no two feuding guests share a table. **Checking** a seating plan is always fast. **Finding** one with 2 tables is fast too (there is a trick). With 3 or more tables, the best known methods blow up exponentially. Watch it happen.',
+  'app.language': 'Language',
+  'app.solving': 'Solving without animation…',
+  'footer.disclaimerTitle': "What this demo shows, and what it doesn't.",
+  'footer.disclaimer':
+    'A method running fast on the cases tried here is empirical evidence, not a proof. Use the app to learn how a method works and to try to break it with hard cases; a claim about its worst-case cost needs a separate mathematical proof.',
+  'footer.version': 'Wedding Tables v{version} · MIT License',
+
+  // Guests
+  'guest.numbered': 'Guest {number}',
+
+  // Algorithms
+  'algorithm.propagation.name': 'Propagation (2 tables only)',
+  'algorithm.propagation.description':
+    'Seats a guest at table 1, pushes their enemies to table 2, their enemies to table 1, and so on. Never undoes anything: polynomial time.',
+  'algorithm.backtracking.name': 'Backtracking',
+  'algorithm.backtracking.description':
+    'Tries every table for each guest and undoes the previous choice when stuck. Works for any number of tables, but can take exponential time.',
+  'algorithm.greedy.name': 'Greedy (template)',
+  'algorithm.greedy.description': 'Each guest takes the lowest free table and never moves. Fast but may give up.',
+
+  // Big-O
   'complexity.verify': 'Checking looks at each feud once, so the work grows in step with the number of feuds.',
   'complexity.propagation':
     'Each guest is seated once and each feud is looked at a fixed number of times; nothing is ever undone.',
@@ -20,11 +48,6 @@ export const en = {
     'O(k^n) means each extra guest multiplies the work by k: with 3 tables, one more guest can triple it. That is exponential.',
   'bigO.whatBody4':
     'The split between polynomial and exponential is the whole point of this demo: it is the difference between P and (as far as anyone knows) NP-complete problems.',
-  'counters.bound': 'bound',
-  'counters.worstCase': 'worst case',
-  'counters.boundBar': 'Steps used compared with the bound',
-  'counters.everyPlan': 'Trying every plan: {notation}, {kind}',
-  'manual.checked': 'Checked {count} feuds · {notation}',
   'growth.change': 'n {from} → {to}:',
   'growth.grows': '{notation} grows by {delta} steps',
   'growth.shrinks': '{notation} shrinks by {delta} steps',
@@ -37,10 +60,146 @@ export const en = {
   'growth.divided4': '{notation} drops to a quarter',
   'growth.dividedN': '{notation} divides by {factor}',
   'growth.changes': '{notation} goes from {before} to {after}',
+
+  // Controls
+  'controls.label': 'Controls',
+  'controls.wedding': 'Wedding',
+  'controls.imported': 'Imported: **{label}**. Change any setting below to go back to a generated wedding.',
+  'controls.guests': 'Guests',
+  'controls.tables': 'Tables',
+  'controls.difficulty': 'Difficulty',
+  'difficulty.easy': 'easy',
+  'difficulty.hard': 'hard',
+  'difficulty.impossible': 'impossible',
+  'controls.seed': 'Seed',
+  'controls.newWedding': 'New wedding',
+  'controls.method': 'Method',
+  'controls.notForTables': '(not for {k} tables)',
+  'controls.heuristic': 'Heuristic: fewest free tables first (DSATUR)',
+  'controls.stepLimit': 'Step limit',
+  'controls.playback': 'Playback',
+  'controls.play': 'Play',
+  'controls.pause': 'Pause',
+  'controls.stepBack': 'Step back',
+  'controls.step': 'Step',
+  'controls.reset': 'Reset',
+  'controls.speed': 'Speed',
+  'controls.speedValue': '{rate} steps/s',
+  'controls.speedMax': 'max',
+  'controls.solve': 'Solve without animation',
+  'controls.manualMode': 'Manual mode',
+  'controls.manualModeHint': 'Seat guests yourself: click a guest to move them to the next table',
+
+  // Share, import and export
+  'share.title': 'Share',
+  'share.copyLink': 'Copy link',
+  'share.copied': 'Link copied (step {step}).',
+  'share.copyPrompt': 'Copy this link:',
+  'share.tooLarge':
+    'This imported wedding is too large to fit in a link (over 2,000 characters). Export it and share the file instead.',
+  'io.title': 'Import / Export',
+  'io.import': 'Import wedding…',
+  'io.weddingJson': 'Wedding .json',
+  'io.weddingCol': 'Wedding .col',
+  'io.seatingPlanJson': 'Seating plan .json',
+  'io.formats': 'Weddings: JSON or DIMACS .col (the standard graph colouring format).',
+  'io.imported': 'Imported {file}.',
+  'io.importFailed': 'Could not import {file}: {reason}',
+  'io.importedLabel': '{file} ({guests} guests, {feuds} feuds)',
+  'io.fromLink': 'from link',
+
+  // Errors raised while reading files and links
+  'error.notJson': 'The file is not valid JSON',
+  'error.notObject': 'Expected a JSON object',
+  'error.guestsList': '"guests" must be a list of names',
+  'error.feudsList': '"feuds" must be a list of [guest, guest] index pairs',
+  'error.unknownGuest': 'Feud {a}-{b} refers to a guest that does not exist',
+  'error.tooManyGuests': 'Too many guests ({count}); the limit is {limit}',
+  'error.tooManyFeuds': 'Too many feuds ({count}); the limit is {limit}',
+  'error.dimacsHeader': 'Line {line}: expected "p edge <nodes> <edges>"',
+  'error.dimacsNodeCount': 'Line {line}: invalid node count',
+  'error.dimacsEdgeBeforeHeader': 'Line {line}: edge found before the "p" line',
+  'error.dimacsBadEdge': 'Line {line}: invalid edge "{edge}"',
+  'error.dimacsMissingHeader': 'Missing "p edge <nodes> <edges>" line',
+  'error.linkWedding': 'The wedding in the link is malformed',
+  'error.ignoredLinkWedding': 'Ignored the wedding in the link: {reason}',
+  'error.invalidPlan': 'Error: "{name}" claims a seating plan, but it fails the check ({reason}).',
+  'error.invalidPlanConflicts': '{count} feuding pairs share a table',
+  'error.invalidPlanUnseated': 'some guests are not seated',
+
+  // Hall
+  'hall.label': 'Hall with {guests} guests and {feuds} feuds',
+  'hall.guestAtTable': '{name}: table {table}',
+  'hall.guestUnseated': '{name}: not seated',
+
+  // Manual mode
+  'manual.title': 'Manual mode',
+  'manual.seated': 'Seated {seated} / {total}',
+  'manual.conflicts': 'Conflicts:',
+  'manual.checked': 'Checked {count} feuds · {notation}',
+  'manual.valid': 'Valid seating plan! Checking it was instant; finding it was the hard part.',
+  'manual.hint': 'Click guests to change their table. Red lines are feuding guests at the same table.',
+  'manual.clear': 'Clear seating',
+
+  // Timeline
+  'timeline.title': 'Timeline',
+  'timeline.position': 'Step {position} of {total}',
+  'timeline.positionSoFar': 'Step {position} of {total} so far',
+  'timeline.slider': 'Position in the event log',
+  'timeline.truncated':
+    'The log keeps only the last {capacity} events: steps before {first} can no longer be revisited (counting goes on).',
+
+  // Counters
+  'counters.title': 'Counters',
+  'counters.seatedNow': 'Seated now',
+  'counters.seatings': 'Seatings',
+  'counters.undos': 'Undos',
+  'counters.steps': 'Steps',
+  'counters.time': 'Time',
+  'counters.noResult': 'No result yet',
+  'result.found': 'Seating plan found',
+  'result.none': 'No seating plan exists',
+  'result.limit': 'Step limit reached',
+  'counters.possiblePlans': 'Possible seating plans',
+  'counters.bound': 'bound',
+  'counters.worstCase': 'worst case',
+  'counters.boundBar': 'Steps used compared with the bound',
+  'counters.everyPlan': 'Trying every plan: {notation}, {kind}',
+
+  // Experiment
+  'experiment.title': 'Experiment',
+  'experiment.intro':
+    'For n = {first}, {second}, … up to the maximum, generate several **hard** weddings per size and count the steps each method takes. On a log scale, exponential growth is a rising straight line and polynomial growth stays nearly flat.',
+  'experiment.upTo': 'Up to n',
+  'experiment.samples': 'Weddings per size',
+  'experiment.firstSeed': 'First seed',
+  'experiment.stepLimit': 'Step limit per run',
+  'experiment.methods': 'Methods',
+  'experiment.seriesLabel': '{name}, {k} tables',
+  'experiment.heuristic': 'Use the heuristic where supported',
+  'experiment.run': 'Run experiment',
+  'experiment.cancel': 'Cancel',
+  'experiment.exportCsv': 'Export CSV',
+  'experiment.running': 'Running… {done} / {total} runs ({percent}%)',
+  'experiment.finished': 'Done: {done} runs.',
+  'experiment.cancelled': 'Cancelled after {done} runs.',
+  'experiment.failed': 'Failed.',
+  'experiment.workerFailed': 'The experiment stopped with an error: {reason}',
+  'experiment.scale': 'Scale',
+  'experiment.linear': 'Linear',
+  'experiment.logarithmic': 'Logarithmic',
+  'experiment.placeholder': 'Run the experiment to draw the chart.',
+  'experiment.hollow': 'Hollow points: some runs hit the step limit, so the real median is at least that high.',
   'experiment.fitLinear': 'measured ≈ {a}·n',
   'experiment.fitExponential': 'measured ≈ {c} · {b}^n',
   'experiment.fitNote':
     'Fits are measured on random hard weddings. Big-O is a worst-case upper bound, so measured counts are normally well below it. Dashed lines show the fits.',
+  'chart.label': 'Median steps against number of guests',
+  'chart.xAxis': 'Guests (n)',
+  'chart.yAxis': 'Median steps',
+  'chart.yAxisLog': 'Median steps (log scale)',
+  'chart.point': '{series}, n = {n}: median {median} steps',
+  'chart.pointLimited': '{series}, n = {n}: median {median} steps ({limited} runs hit the step limit)',
 }
 
 export type MessageKey = keyof typeof en
