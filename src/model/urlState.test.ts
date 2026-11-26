@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest'
+import { makeWedding } from './types'
+import { DEFAULT_STATE, parseUrlState, serializeUrlState, type AppState } from './urlState'
+import { generateWedding } from './generator'
+
+describe('URL state', () => {
+  it('uses defaults for an empty URL', () => {
+    expect(parseUrlState('', '').state).toEqual(DEFAULT_STATE)
+  })
+
+  it('round trips a generated wedding', () => {
+    const state: AppState = {
+      ...DEFAULT_STATE,
+      n: 40,
+      k: 2,
+      difficulty: 'impossible',
+      seed: 777,
+      algorithm: 'propagation',
+      heuristic: true,
+      stepLimit: 1000,
+      step: 25,
+    }
+    const { search, hash } = serializeUrlState(state)
+    expect(parseUrlState(search, hash).state).toEqual(state)
+  })
+
+  it('round trips an imported wedding through the fragment', () => {
+    const importedWedding = makeWedding(['Ana', 'Ben', 'Bo'], [[0, 1], [1, 2]])
+    const state: AppState = { ...DEFAULT_STATE, importedWedding }
+    const { search, hash, weddingIncluded } = serializeUrlState(state)
+    expect(weddingIncluded).toBe(true)
+    expect(hash).toMatch(/^#wedding=/)
+    expect(parseUrlState(search, hash).state.importedWedding).toEqual(importedWedding)
+  })
+
+  it('leaves out imported weddings longer than 2000 characters', () => {
+    const big = generateWedding({ n: 60, averageDegree: 50, seed: 1 })
+    const result = serializeUrlState({ ...DEFAULT_STATE, importedWedding: big })
+    expect(result.weddingIncluded).toBe(false)
+    expect(result.hash).toBe('')
+  })
+
+  it('ignores invalid values', () => {
+    const { state } = parseUrlState('?n=999&k=7&difficulty=nope&seed=-1&step=x', '')
+    expect(state.n).toBe(DEFAULT_STATE.n)
+    expect(state.k).toBe(DEFAULT_STATE.k)
+    expect(state.difficulty).toBe(DEFAULT_STATE.difficulty)
+    expect(state.seed).toBe(DEFAULT_STATE.seed)
+    expect(state.step).toBe(0)
+  })
+
+  it('warns about a malformed wedding fragment', () => {
+    const { state, warnings } = parseUrlState('', '#wedding=%%%')
+    expect(state.importedWedding).toBeNull()
+    expect(warnings).toHaveLength(1)
+  })
+})

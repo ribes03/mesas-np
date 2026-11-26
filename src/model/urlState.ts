@@ -1,0 +1,109 @@
+import { DEFAULT_STEP_LIMIT } from '../algorithms/events'
+import { decodeWeddingCompact, encodeWeddingCompact } from './format'
+import { DIFFICULTIES, type Difficulty } from './generator'
+import type { Wedding } from './types'
+
+export const MIN_GUESTS = 4
+export const MAX_GUESTS = 60
+export const TABLE_CHOICES = [2, 3, 4]
+/** Longest wedding fragment that is put into a shared link. */
+export const MAX_FRAGMENT_LENGTH = 2000
+
+/** Everything needed to reproduce what is on screen. */
+export interface AppState {
+  n: number
+  k: number
+  difficulty: Difficulty
+  seed: number
+  algorithm: string
+  heuristic: boolean
+  stepLimit: number
+  /** Position in the event log (number of events applied). */
+  step: number
+  /** Present when the wedding was imported from a file instead of generated from a seed. */
+  importedWedding: Wedding | null
+}
+
+export const DEFAULT_STATE: AppState = {
+  n: 12,
+  k: 3,
+  difficulty: 'hard',
+  seed: 1,
+  algorithm: 'backtracking',
+  heuristic: false,
+  stepLimit: DEFAULT_STEP_LIMIT,
+  step: 0,
+  importedWedding: null,
+}
+
+function readInt(params: URLSearchParams, key: string, min: number, max: number): number | undefined {
+  const raw = params.get(key)
+  if (raw === null || !/^\d+$/.test(raw)) return undefined
+  const value = Number(raw)
+  return value >= min && value <= max ? value : undefined
+}
+
+/**
+ * Reads the state from a query string (`?n=..&k=..`) and fragment (`#wedding=..`).
+ * Missing or invalid values fall back to the defaults. `warnings` lists anything ignored.
+ */
+export function parseUrlState(search: string, hash: string): { state: AppState; warnings: string[] } {
+  const params = new URLSearchParams(search)
+  const warnings: string[] = []
+  const state: AppState = { ...DEFAULT_STATE }
+
+  state.n = readInt(params, 'n', MIN_GUESTS, MAX_GUESTS) ?? state.n
+  const k = readInt(params, 'k', 1, 10)
+  if (k !== undefined && TABLE_CHOICES.includes(k)) state.k = k
+  const difficulty = params.get('difficulty')
+  if (difficulty && (DIFFICULTIES as string[]).includes(difficulty)) {
+    state.difficulty = difficulty as Difficulty
+  }
+  state.seed = readInt(params, 'seed', 0, 2 ** 32 - 1) ?? state.seed
+  state.algorithm = params.get('algorithm') ?? state.algorithm
+  state.heuristic = params.get('heuristic') === '1' || params.get('heuristic') === 'true'
+  state.stepLimit = readInt(params, 'limit', 1, Number.MAX_SAFE_INTEGER) ?? state.stepLimit
+  state.step = readInt(params, 'step', 0, Number.MAX_SAFE_INTEGER) ?? 0
+
+  const fragment = new URLSearchParams(hash.replace(/^#/, ''))
+  const encoded = fragment.get('wedding')
+  if (encoded) {
+    try {
+      state.importedWedding = decodeWeddingCompact(encoded)
+    } catch (error) {
+      warnings.push(`Ignored the wedding in the link: ${(error as Error).message}`)
+    }
+  }
+  return { state, warnings }
+}
+
+export interface SerializedUrl {
+  search: string
+  hash: string
+  /** False when an imported wedding is too large for the link; share the file instead. */
+  weddingIncluded: boolean
+}
+
+/** Builds the query string and fragment for a state. `step` is only written when > 0. */
+export function serializeUrlState(state: AppState): SerializedUrl {
+  const params = new URLSearchParams()
+  if (!state.importedWedding) {
+    params.set('n', String(state.n))
+    params.set('difficulty', state.difficulty)
+    params.set('seed', String(state.seed))
+  }
+  params.set('k', String(state.k))
+  params.set('algorithm', state.algorithm)
+  params.set('heuristic', state.heuristic ? '1' : '0')
+  if (state.stepLimit !== DEFAULT_STEP_LIMIT) params.set('limit', String(state.stepLimit))
+  if (state.step > 0) params.set('step', String(state.step))
+
+  let hash = ''
+  let weddingIncluded = true
+  if (state.importedWedding) {
+    const encoded = encodeWeddingCompact(state.importedWedding)
+    if (encoded.length <= MAX_FRAGMENT_LENGTH) hash = `#wedding=${encoded}`
+    else weddingIncluded = false
+  }
+  return { search: `?${params.toString()}`, hash, weddingIncluded }
+}
