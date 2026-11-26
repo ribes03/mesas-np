@@ -2,7 +2,8 @@ import { memo } from 'react'
 import { useI18n } from '../i18n'
 import type { Feud, SeatingPlan, Wedding } from '../model/types'
 import { displayGuestName } from './guestName'
-import { tableColor } from './tableColors'
+import { RichText } from './RichText'
+import { tableColor, tableTextColor } from './tableColors'
 
 interface HallProps {
   wedding: Wedding
@@ -40,8 +41,9 @@ function HallView({ wedding, plan, activeGuest = null, conflict = null, onGuestC
   const clash = (f: Feud) => plan[f.a] !== 0 && plan[f.a] === plan[f.b]
 
   return (
-    <div className="hall">
+    <figure className="hall">
       <svg
+        className={n > 16 ? 'hall__svg hall__svg--crowded' : 'hall__svg'}
         viewBox={`0 0 ${SIZE} ${SIZE}`}
         role="img"
         aria-label={t('hall.label', { guests: formatNumber(n), feuds: formatNumber(wedding.feuds.length) })}
@@ -67,7 +69,8 @@ function HallView({ wedding, plan, activeGuest = null, conflict = null, onGuestC
           {wedding.guests.map((guest, i) => {
             const { x, y, angle } = positions[i]
             const table = plan[i]
-            const labelRadius = nodeRadius + 6
+            // Clear of the current-guest ring (nodeRadius + 5) so names never touch it.
+            const labelRadius = nodeRadius + 11
             const cos = Math.cos(angle)
             const anchor = cos > 0.3 ? 'start' : cos < -0.3 ? 'end' : 'middle'
             const label = table
@@ -84,7 +87,13 @@ function HallView({ wedding, plan, activeGuest = null, conflict = null, onGuestC
                 {activeGuest === i && <circle cx={x} cy={y} r={nodeRadius + 5} className="guest__ring" />}
                 <circle cx={x} cy={y} r={nodeRadius} fill={tableColor(table)} className="guest__node" />
                 {table !== 0 && nodeRadius >= 7 && (
-                  <text x={x} y={y} className="guest__table" fontSize={nodeRadius * 0.95}>
+                  <text
+                    x={x}
+                    y={y}
+                    className="guest__table"
+                    fontSize={nodeRadius * 0.95}
+                    fill={tableTextColor(table)}
+                  >
                     {table}
                   </text>
                 )}
@@ -107,7 +116,12 @@ function HallView({ wedding, plan, activeGuest = null, conflict = null, onGuestC
         </g>
       </svg>
       {overlay && <div className="hall__overlay">{overlay}</div>}
-    </div>
+      <p className="caption">
+        <RichText
+          text={t('hall.caption', { guests: formatNumber(n), feuds: formatNumber(wedding.feuds.length) })}
+        />
+      </p>
+    </figure>
   )
 }
 

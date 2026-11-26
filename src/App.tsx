@@ -43,6 +43,7 @@ import { Experiment, type SeriesOption } from './ui/Experiment'
 import { formatDuration } from './ui/formatDuration'
 import { Hall } from './ui/Hall'
 import { ImportExport } from './ui/ImportExport'
+import { math, toPlainText } from './ui/notation'
 import { RichText } from './ui/RichText'
 import { Timeline } from './ui/Timeline'
 
@@ -72,7 +73,7 @@ function describeGrowth(
     if (seen.has(c.notation)) continue
     seen.add(c.notation)
     const g = boundGrowth(c, from, to, k)
-    const notation = c.kind === 'exponential' ? substitute(c.notation, { k }, true) : c.notation
+    const notation = math(c.kind === 'exponential' ? substitute(c.notation, { k }, true) : c.notation)
     if (c.kind === 'polynomial') {
       const key = g.delta >= 0n ? 'growth.grows' : 'growth.shrinks'
       parts.push(t(key, { notation, delta: formatNumber(g.delta < 0n ? -g.delta : g.delta) }))
@@ -236,7 +237,7 @@ export default function App() {
   // The page language: <html lang>, the tab title and the saved choice.
   useEffect(() => {
     document.documentElement.lang = language
-    document.title = t('app.title')
+    document.title = toPlainText(t('app.title'))
   }, [language, t])
   const changeLanguage = (next: Language) => {
     setLanguage(next)
@@ -363,8 +364,17 @@ export default function App() {
   }, [t])
   const guests = wedding.guests.length
   const feuds = wedding.feuds.length
-  const guestsNote =
-    growthFrom && !imported && growthFrom.n !== guests ? describeGrowth(growthFrom, { n: guests, m: feuds }, k, i18n) : null
+  // Feuds of the same wedding with one more guest, to preview how every bound grows.
+  const nextFeuds = useMemo(
+    () => (n < MAX_GUESTS ? generateByDifficulty(n + 1, difficulty, seed).feuds.length : null),
+    [n, difficulty, seed],
+  )
+  let guestsNote: string | null = null
+  if (!imported && growthFrom && growthFrom.n !== guests) {
+    guestsNote = describeGrowth(growthFrom, { n: guests, m: feuds }, k, i18n)
+  } else if (!imported && nextFeuds !== null) {
+    guestsNote = describeGrowth({ n: guests, m: feuds }, { n: guests + 1, m: nextFeuds }, k, i18n)
+  }
 
   const lastEvent = player.lastEvent()
   const activeGuest = manualMode ? null : lastEvent && 'guest' in lastEvent ? lastEvent.guest : null
@@ -381,7 +391,9 @@ export default function App() {
       <div className="app">
         <header className="masthead">
           <div className="masthead__top">
-            <h1>{t('app.title')}</h1>
+            <h1>
+              <RichText text={t('app.title')} />
+            </h1>
             <div className="segmented language-switch" role="radiogroup" aria-label={t('app.language')}>
               {LANGUAGES.map((l) => (
                 <button
@@ -390,6 +402,7 @@ export default function App() {
                   role="radio"
                   lang={l}
                   aria-checked={language === l}
+                  aria-label={t(`app.language.${l}`)}
                   className={language === l ? 'active' : ''}
                   onClick={() => changeLanguage(l)}
                 >
@@ -404,13 +417,18 @@ export default function App() {
         </header>
 
         <div className="legend-bar">
-          <span>{t('bigO.legend')}</span>
+          <span className="legend-bar__defs">
+            <RichText text={t('bigO.legend')} />
+          </span>
           <details>
-            <summary>{t('bigO.whatTitle')}</summary>
-            <p>{t('bigO.whatBody1')}</p>
-            <p>{t('bigO.whatBody2')}</p>
-            <p>{t('bigO.whatBody3')}</p>
-            <p>{t('bigO.whatBody4')}</p>
+            <summary>
+              <RichText text={t('bigO.whatTitle')} />
+            </summary>
+            {(['bigO.whatBody1', 'bigO.whatBody2', 'bigO.whatBody3', 'bigO.whatBody4'] as const).map((key) => (
+              <p key={key}>
+                <RichText text={t(key)} />
+              </p>
+            ))}
           </details>
         </div>
 
@@ -491,8 +509,14 @@ export default function App() {
                   <strong className={manualConflicts.length ? 'warn' : ''}>{formatNumber(manualConflicts.length)}</strong>{' '}
                   {manual.plan.length > 0 && (
                     <>
-                      · {t('manual.checked', { count: formatNumber(feuds), notation: VERIFY_COMPLEXITY.notation })} (
-                      {formatDuration(manual.checkMs, formatNumber)})
+                      ·{' '}
+                      <RichText
+                        text={t('manual.checked', {
+                          count: formatNumber(feuds),
+                          notation: math(VERIFY_COMPLEXITY.notation),
+                        })}
+                      />{' '}
+                      ({formatDuration(manual.checkMs, formatNumber)})
                     </>
                   )}
                 </p>

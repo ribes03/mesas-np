@@ -15,7 +15,7 @@ export function ImportExport(props: ImportExportProps) {
   const { t } = useI18n()
   const fileInput = useRef<HTMLInputElement>(null)
   return (
-    <section>
+    <section className="controls__share">
       <h2>{t('share.title')}</h2>
       <button type="button" className="wide primary" onClick={props.onCopyLink}>
         {t('share.copyLink')}

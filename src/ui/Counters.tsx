@@ -1,5 +1,8 @@
 import { useI18n } from '../i18n'
 import { formatDuration } from './formatDuration'
+import { LogRuler } from './LogRuler'
+import { math } from './notation'
+import { MathInline, RichText } from './RichText'
 
 export type ResultLabel = 'found' | 'none' | 'limit' | null
 
@@ -48,9 +51,9 @@ export function Counters(props: CountersProps) {
         </div>
         <div>
           <dt>{t('counters.undos')}</dt>
-          <dd className={props.undos > 0 ? 'warn' : ''}>{formatNumber(props.undos)}</dd>
+          <dd>{formatNumber(props.undos)}</dd>
         </div>
-        <div>
+        <div className="counters__steps">
           <dt>{t('counters.steps')}</dt>
           <dd>{formatNumber(props.steps)}</dd>
         </div>
@@ -71,45 +74,41 @@ export function Counters(props: CountersProps) {
       <div className="search-space">
         <span>{t('counters.possiblePlans')}</span>
         <strong>
-          {props.k}
-          <sup>{props.guests}</sup> = {props.formatBig(props.searchSpace)}
+          <MathInline
+            tex={`k^n = ${props.k}^${props.guests} ${props.searchSpace.toString().length > 12 ? '≈' : '='} ${props.formatBig(
+              props.searchSpace,
+            )}`}
+          />
         </strong>
         <span className="note">
-          {t('counters.everyPlan', { notation: props.everyPlanNotation, kind: t('bigO.exponential') })}
+          <RichText
+            text={t('counters.everyPlan', { notation: math(props.everyPlanNotation), kind: t('bigO.exponential') })}
+          />
         </span>
       </div>
     </aside>
   )
 }
 
-/** "bound O(n + m) = 40 + 94 = 134" with a bar, or "worst case O(k^n) = 3^40 ≈ 1.22 × 10^19". */
+/** "bound O(n + m) = 40 + 94 = 134" or "worst case O(kⁿ) = 3⁴⁰ ≈ 1.22 × 10¹⁹", over the log ruler. */
 function Bound({ bound, steps, formatBig }: { bound: BoundDisplay; steps: number; formatBig: (v: bigint) => string }) {
   const { t } = useI18n()
   if (bound.notation === null) {
-    return <div className="bound">{t('bigO.noProvenBound')}</div>
+    return <p className="bound">{t('bigO.noProvenBound')}</p>
   }
   const valueText = formatBig(bound.value)
   const approximate = bound.value.toString().length > 12
-  const ratio = bound.kind === 'polynomial' && bound.value > 0n ? steps / Number(bound.value) : null
   return (
     <div className="bound">
-      <span>
-        {t(bound.kind === 'polynomial' ? 'counters.bound' : 'counters.worstCase')} <code>{bound.notation}</code>
-        {bound.expression !== bound.value.toString() && <> = {bound.expression}</>} {approximate ? '≈' : '='}{' '}
-        {valueText}
-      </span>
-      {ratio !== null && (
-        <div
-          className="bound__bar"
-          role="meter"
-          aria-label={t('counters.boundBar')}
-          aria-valuemin={0}
-          aria-valuemax={1}
-          aria-valuenow={Math.min(1, ratio)}
-        >
-          <div style={{ width: `${Math.min(100, ratio * 100)}%` }} />
-        </div>
-      )}
+      <p className="bound__formula">
+        <span className="bound__label">{t(bound.kind === 'polynomial' ? 'counters.bound' : 'counters.worstCase')}</span>{' '}
+        <MathInline
+          tex={`${bound.notation}${bound.expression !== bound.value.toString() ? ` = ${bound.expression}` : ''} ${
+            approximate ? '≈' : '='
+          } ${valueText}`}
+        />
+      </p>
+      <LogRuler steps={steps} bound={bound.value} />
     </div>
   )
 }

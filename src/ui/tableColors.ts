@@ -1,6 +1,20 @@
-/** Fill colour per table (Okabe-Ito palette, readable with colour blindness). Index 0 = unseated. */
-export const TABLE_COLORS = ['#d4d4d8', '#e69f00', '#56b4e9', '#009e73', '#cc79a7', '#f0e442', '#0072b2']
+/**
+ * Fill colour per table, index 0 = unseated. Chosen to stay apart from the green ruling ink and
+ * the red clash signal, and to read for colour-blind visitors (each node also shows its number).
+ */
+export const TABLE_COLORS = ['#dcded9', '#e3a33a', '#2b5fb4', '#2f8f6a', '#8a4f9e', '#b5652b', '#4f6d7a']
+
+/** Numeral colour that keeps contrast on each fill. */
+const TABLE_TEXT = ['#16181b', '#16181b', '#ffffff', '#ffffff', '#ffffff', '#ffffff', '#ffffff']
+
+function index(table: number): number {
+  return table < TABLE_COLORS.length ? table : (table % (TABLE_COLORS.length - 1)) + 1
+}
 
 export function tableColor(table: number): string {
-  return TABLE_COLORS[table] ?? TABLE_COLORS[(table % (TABLE_COLORS.length - 1)) + 1]
+  return TABLE_COLORS[index(table)]
+}
+
+export function tableTextColor(table: number): string {
+  return TABLE_TEXT[index(table)]
 }

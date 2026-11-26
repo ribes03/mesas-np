@@ -1,0 +1,401 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-26T11:36:41+00:00",
+  "title": "Design System: Wedding Tables: P vs NP",
+  "extensions": {
+    "colorMeta": {
+      "sheet": {
+        "role": "neutral",
+        "displayName": "Cool Sheet",
+        "canonical": "oklch(98.8% 0.003 106.4)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#242423",
+          "#40403f",
+          "#5e5e5c",
+          "#7d7d7c",
+          "#9e9e9d",
+          "#c4c4c3",
+          "#eeeeee"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "oklch(20.8% 0.007 258.4)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#232425",
+          "#3e4042",
+          "#5c5e61",
+          "#7b7d81",
+          "#9d9ea1",
+          "#c3c4c6",
+          "#eeeeef"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Secondary Ink",
+        "canonical": "oklch(37.0% 0.012 258.4)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#232426",
+          "#3d4044",
+          "#5a5e63",
+          "#797e84",
+          "#9b9fa4",
+          "#c2c4c8",
+          "#edeef0"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted Graphite",
+        "canonical": "oklch(48.7% 0.013 256.7)",
+        "tonalRamp": [
+          "#0a0b0c",
+          "#222427",
+          "#3d4044",
+          "#5a5e64",
+          "#797e84",
+          "#9b9fa4",
+          "#c2c4c8",
+          "#edeef0"
+        ]
+      },
+      "hair": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "oklch(88.8% 0.008 121.6)",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#242422",
+          "#3f403d",
+          "#5d5e5a",
+          "#7c7e79",
+          "#9e9f9b",
+          "#c3c4c2",
+          "#eeefed"
+        ]
+      },
+      "ruling": {
+        "role": "primary",
+        "displayName": "Ruling Green",
+        "canonical": "oklch(51.9% 0.098 164.8)",
+        "tonalRamp": [
+          "#040e09",
+          "#0d2a1f",
+          "#194a37",
+          "#246c51",
+          "#428e70",
+          "#75ac94",
+          "#aacebd",
+          "#e3f3eb"
+        ]
+      },
+      "ruling-soft": {
+        "role": "primary",
+        "displayName": "Soft Ruling",
+        "canonical": "oklch(79.3% 0.054 165.0)",
+        "tonalRamp": [
+          "#070d0a",
+          "#1a2821",
+          "#2e463b",
+          "#446657",
+          "#628776",
+          "#89a699",
+          "#b6c9c0",
+          "#e8f1ed"
+        ]
+      },
+      "ruling-faint": {
+        "role": "primary",
+        "displayName": "Faint Ruling",
+        "canonical": "oklch(91.2% 0.023 161.7)",
+        "tonalRamp": [
+          "#090c0a",
+          "#202622",
+          "#39423d",
+          "#54615a",
+          "#728179",
+          "#96a29b",
+          "#bec6c2",
+          "#ecefed"
+        ]
+      },
+      "signal": {
+        "role": "secondary",
+        "displayName": "Signal Red",
+        "canonical": "oklch(56.4% 0.176 31.8)",
+        "tonalRamp": [
+          "#170503",
+          "#41130b",
+          "#6f2115",
+          "#a1311f",
+          "#cb4f3a",
+          "#e0806d",
+          "#f4b1a4",
+          "#ffe7e0"
+        ]
+      },
+      "ochre": {
+        "role": "tertiary",
+        "displayName": "Ledger Ochre",
+        "canonical": "oklch(53.1% 0.107 75.8)",
+        "tonalRamp": [
+          "#100a03",
+          "#302108",
+          "#543a0e",
+          "#7b5515",
+          "#9f7433",
+          "#b99869",
+          "#d7c0a1",
+          "#f7eddf"
+        ]
+      },
+      "field": {
+        "role": "neutral",
+        "displayName": "Field White",
+        "canonical": "#ffffff"
+      },
+      "table-unseated": {
+        "role": "data",
+        "displayName": "Unseated Grey"
+      },
+      "table-1": {
+        "role": "data",
+        "displayName": "Table Ochre"
+      },
+      "table-2": {
+        "role": "data",
+        "displayName": "Table Blue"
+      },
+      "table-3": {
+        "role": "data",
+        "displayName": "Table Green"
+      },
+      "table-4": {
+        "role": "data",
+        "displayName": "Table Plum"
+      },
+      "table-5": {
+        "role": "data",
+        "displayName": "Table Rust"
+      },
+      "table-6": {
+        "role": "data",
+        "displayName": "Table Slate"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page title only; 1.6rem on phones; class names P and NP in italic."
+      },
+      "headline": {
+        "displayName": "Section Head",
+        "purpose": "Section heads in ruling green, all small caps."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Complexity line beside its badge; hall overlay message in italic."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Prose, definitions and counter rows; root size 16.5px, measure 68 to 80ch."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels, notes, captions, legends."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Growth notes, gauge caption; badges at this size in 600 small caps."
+      },
+      "stamp": {
+        "displayName": "Stamp",
+        "purpose": "Result cells; 1rem inside manual mode."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "control-state",
+        "value": "background-color 120ms ease-out, color 120ms ease-out",
+        "purpose": "Hover and active fills on buttons; disabled under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "760px"
+      },
+      {
+        "name": "tablet",
+        "value": "1180px"
+      },
+      {
+        "name": "wide",
+        "value": "1181px"
+      }
+    ],
+    "focus": {
+      "value": "outline: 2px solid var(--ruling); outline-offset: 2px",
+      "purpose": "Every focusable element."
+    },
+    "notation": {
+      "inlineMath": "$...$ delimits math in translated strings; **...** is bold",
+      "superscript": "^x or ^{...}; HTML sup 0.7em raised 0.55em; SVG tspan 0.72em dy -0.45em",
+      "plainText": "Use toPlainText for document title, select options, aria-labels and SVG titles"
+    }
+  },
+  "components": [
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Default square control: 1px ink frame, transparent, tinted on hover.",
+      "html": "<button class=\"ds-btn\">New wedding</button>",
+      "css": ".ds-btn{font-family:'STIX Two Text','STIX Two',Cambria,'Times New Roman',serif;font-variant-numeric:lining-nums tabular-nums;font-size:16.5px;color:var(--ink,#16181b);background:transparent;border:1px solid var(--ink,#16181b);border-radius:0;padding:0.3rem 0.8rem;cursor:pointer;transition:background-color 120ms ease-out,color 120ms ease-out}.ds-btn:hover{background:rgb(22 24 27 / 0.05)}.ds-btn:focus-visible{outline:2px solid var(--ruling,#1f7a5a);outline-offset:2px}.ds-btn:disabled{color:#5b6067;border-color:#d9dbd5;cursor:not-allowed}"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Ink-filled action for the main command of a group (play, copy link, run).",
+      "html": "<button class=\"ds-btn-primary\">Run experiment</button>",
+      "css": ".ds-btn-primary{font-family:'STIX Two Text','STIX Two',Cambria,'Times New Roman',serif;font-variant-numeric:lining-nums tabular-nums;font-size:16.5px;min-width:6rem;color:var(--sheet,#fbfbf9);background:var(--ink,#16181b);border:1px solid var(--ink,#16181b);border-radius:0;padding:0.3rem 0.8rem;cursor:pointer;transition:background-color 120ms ease-out}.ds-btn-primary:hover{background:#2c3036}.ds-btn-primary:focus-visible{outline:2px solid var(--ruling,#1f7a5a);outline-offset:2px}"
+    },
+    {
+      "name": "Segmented Buttons",
+      "kind": "chip",
+      "refersTo": "segmented-option",
+      "description": "Mutually exclusive choice in one ink frame; active option is ink-filled.",
+      "html": "<div class=\"ds-seg\" role=\"radiogroup\"><button>2</button><button class=\"active\" aria-checked=\"true\">3</button><button>4</button></div>",
+      "css": ".ds-seg{display:flex;width:16rem;border:1px solid #16181b;font-family:'STIX Two Text','STIX Two',Cambria,'Times New Roman',serif;font-variant-numeric:lining-nums tabular-nums;font-size:16.5px}.ds-seg button{flex:1;font:inherit;color:#16181b;background:transparent;border:0;border-radius:0;padding:0.24rem 0.35rem;cursor:pointer;transition:background-color 120ms ease-out}.ds-seg button+button{border-left:1px solid #16181b}.ds-seg button:hover{background:rgb(22 24 27 / 0.05)}.ds-seg button.active{background:#16181b;color:#fbfbf9}.ds-seg button:focus-visible{outline:2px solid #1f7a5a;outline-offset:2px}"
+    },
+    {
+      "name": "Number Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Square field-white input with a label row showing the value.",
+      "html": "<label class=\"ds-field\"><span>Step limit</span><input type=\"number\" value=\"5000000\"></label>",
+      "css": ".ds-field{display:flex;flex-direction:column;gap:0.25rem;width:16rem;font-family:'STIX Two Text','STIX Two',Cambria,'Times New Roman',serif;font-variant-numeric:lining-nums tabular-nums;}.ds-field span{font-size:0.875rem;color:#3c4046}.ds-field input{font:inherit;font-size:16.5px;color:#16181b;background:#fff;border:1px solid #16181b;border-radius:0;padding:0.28rem 0.5rem}.ds-field input:focus-visible{outline:2px solid #1f7a5a;outline-offset:2px}"
+    },
+    {
+      "name": "Range Slider",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "1px ink track with a square 8 by 17px ink thumb.",
+      "html": "<label class=\"ds-range\"><span>Guests <i>n</i><b>40</b></span><input type=\"range\" min=\"2\" max=\"80\" value=\"40\"></label>",
+      "css": ".ds-range{display:flex;flex-direction:column;gap:0.25rem;width:16rem;font-family:'STIX Two Text','STIX Two',Cambria,'Times New Roman',serif;font-variant-numeric:lining-nums tabular-nums;}.ds-range span{display:flex;justify-content:space-between;font-size:0.875rem;color:#3c4046}.ds-range b{color:#16181b;font-weight:600}.ds-range input{width:100%;height:1.3rem;appearance:none;-webkit-appearance:none;background:transparent;cursor:pointer}.ds-range input::-webkit-slider-runnable-track{height:1px;background:#16181b}.ds-range input::-webkit-slider-thumb{-webkit-appearance:none;width:8px;height:17px;margin-top:-8px;border:0;border-radius:0;background:#16181b}.ds-range input::-moz-range-track{height:1px;background:#16181b}.ds-range input::-moz-range-thumb{width:8px;height:17px;border:0;border-radius:0;background:#16181b}.ds-range input:focus-visible{outline:2px solid #1f7a5a;outline-offset:2px}"
+    },
+    {
+      "name": "Section Head",
+      "kind": "nav",
+      "refersTo": "headline",
+      "description": "Section heading printed in ruling green, 600 all small caps.",
+      "html": "<h2 class=\"ds-h2\">Counters</h2>",
+      "css": ".ds-h2{margin:0;font-family:'STIX Two Text','STIX Two',Cambria,'Times New Roman',serif;font-variant-numeric:lining-nums tabular-nums;font-size:16.5px;font-weight:600;font-variant-caps:all-small-caps;letter-spacing:0.07em;color:#1f7a5a}"
+    },
+    {
+      "name": "Complexity Badge",
+      "kind": "chip",
+      "refersTo": "complexity-badge",
+      "description": "Small-caps class label boxed in currentColor; green polynomial, red exponential.",
+      "html": "<span class=\"ds-badge ds-badge--poly\">polynomial</span> <span class=\"ds-badge ds-badge--exp\">exponential</span>",
+      "css": ".ds-badge{font-family:'STIX Two Text','STIX Two',Cambria,'Times New Roman',serif;font-variant-numeric:lining-nums tabular-nums;font-size:0.78rem;font-weight:600;font-variant-caps:all-small-caps;letter-spacing:0.08em;border:1px solid currentColor;padding:0 0.4rem;line-height:1.5}.ds-badge--poly{color:#1f7a5a}.ds-badge--exp{color:#c8402a}"
+    },
+    {
+      "name": "Result Stamp",
+      "kind": "custom",
+      "refersTo": "result-stamp-found",
+      "description": "Outcome stamped in a square 1.5px ruled cell in the colour of its meaning.",
+      "html": "<p class=\"ds-stamp ds-stamp--found\">Valid plan found</p><p class=\"ds-stamp ds-stamp--none\">No solution</p><p class=\"ds-stamp ds-stamp--limit\">Step limit reached</p>",
+      "css": ".ds-stamp{display:inline-block;margin:0 0.5rem 0.5rem 0;padding:0.25rem 0.7rem;border:1.5px solid #d9dbd5;font-family:'STIX Two Text','STIX Two',Cambria,'Times New Roman',serif;font-variant-numeric:lining-nums tabular-nums;font-size:1.25rem;font-weight:600;font-variant-caps:all-small-caps;letter-spacing:0.06em;color:#5b6067}.ds-stamp--found{border-color:#1f7a5a;color:#1f7a5a}.ds-stamp--none{border-color:#c8402a;color:#c8402a}.ds-stamp--limit{border-color:#8f620f;color:#8f620f}"
+    },
+    {
+      "name": "Log Ruler",
+      "kind": "custom",
+      "refersTo": "log-ruler",
+      "description": "Semi-log strip: green decade ruling, ink steps bar with reading, red bound mark.",
+      "html": "<svg class=\"ds-ruler\" viewBox=\"0 0 260 74\" role=\"img\" aria-label=\"Logarithmic ruler\"><g stroke=\"#9cc7b3\" stroke-width=\"0.6\"><line x1=\"13.9\" x2=\"13.9\" y1=\"33\" y2=\"50\"/><line x1=\"19.7\" x2=\"19.7\" y1=\"33\" y2=\"50\"/><line x1=\"23.8\" x2=\"23.8\" y1=\"33\" y2=\"50\"/><line x1=\"70.9\" x2=\"70.9\" y1=\"33\" y2=\"50\"/><line x1=\"76.7\" x2=\"76.7\" y1=\"33\" y2=\"50\"/><line x1=\"80.8\" x2=\"80.8\" y1=\"33\" y2=\"50\"/><line x1=\"127.9\" x2=\"127.9\" y1=\"33\" y2=\"50\"/><line x1=\"133.7\" x2=\"133.7\" y1=\"33\" y2=\"50\"/><line x1=\"184.9\" x2=\"184.9\" y1=\"33\" y2=\"50\"/><line x1=\"190.7\" x2=\"190.7\" y1=\"33\" y2=\"50\"/></g><g stroke=\"#1f7a5a\" stroke-width=\"0.9\"><line x1=\"4\" x2=\"4\" y1=\"24\" y2=\"50\"/><line x1=\"61\" x2=\"61\" y1=\"24\" y2=\"50\"/><line x1=\"118\" x2=\"118\" y1=\"24\" y2=\"50\"/><line x1=\"175\" x2=\"175\" y1=\"24\" y2=\"50\"/><line x1=\"232\" x2=\"232\" y1=\"24\" y2=\"50\"/><line x1=\"4\" x2=\"250\" y1=\"50\" y2=\"50\"/></g><rect x=\"4\" y=\"32\" width=\"96\" height=\"11\" fill=\"#16181b\"/><text x=\"104\" y=\"20\" font-size=\"12\" fill=\"#16181b\">5,000</text><line x1=\"226\" x2=\"226\" y1=\"22\" y2=\"54\" stroke=\"#c8402a\" stroke-width=\"2\"/><g font-size=\"12\" fill=\"#5b6067\"><text x=\"4\" y=\"70\">10<tspan dy=\"-5\" font-size=\"0.72em\">0</tspan></text><text x=\"118\" y=\"70\" text-anchor=\"middle\">10<tspan dy=\"-5\" font-size=\"0.72em\">2</tspan></text><text x=\"232\" y=\"70\" text-anchor=\"end\">10<tspan dy=\"-5\" font-size=\"0.72em\">4</tspan></text></g></svg>",
+      "css": ".ds-ruler{display:block;width:280px;font-family:'STIX Two Text','STIX Two',Cambria,'Times New Roman',serif;background:#fbfbf9}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Semi-Log Laboratory Paper",
+    "overview": "The page is a sheet of semi-log graph paper. On that paper an exponential is a straight line, and the whole surface is ruled to make that one fact legible. A cool near-white sheet carries black ink; a green printed ruling appears only where measurement happens (the log gauge, the chart grid, the section marks); one red signal marks clashes, exponential cost and failure. Everything is set in one serif, STIX Two Text, with mathematics typeset the way a paper would set it: italic variables, upright operators, true superscripts.\n\nThe density is that of a scientific text or a timetable, not a dashboard. Hierarchy comes from weight, small capitals and rules rather than from size; there is one modest type scale and almost every element sits between 0.78rem and 1.25rem. Surfaces are flat and square; 1px ink and hairline rules divide the page into columns and sections, and nothing floats. The hall drawing owns the centre column; controls and counters flank it.\n\nIt is mathematical without being a costume: no blackboard, chalk or antique-paper texture. The only decoration is the ruling itself, and it always measures something.",
+    "keyCharacteristics": [
+      "One serif family throughout, lining tabular figures everywhere.",
+      "Mathematics typeset properly: italic variables, real superscripts, upright Big-O.",
+      "Green ruling ink reserved for measurement and section marks; one red signal.",
+      "Square corners, 1px rules, no shadows, no cards.",
+      "Outcomes stamped in a ruled cell, coloured by their meaning."
+    ],
+    "rules": [
+      {
+        "name": "The Ruling Ink Rule",
+        "body": "Green is printed ink: it marks measurement (gauge, grid), structure (section heads) and correctness (found, polynomial, focus). It never fills a button or a surface.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Signal Rule",
+        "body": "Red means one thing: something blows up or clashes. Clash lines, exponential cost, the bound, no solution, errors. Never use it for emphasis or decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Data Owns Colour Rule",
+        "body": "Saturated hues belong to tables and series. Chrome stays ink, sheet and hairline.",
+        "section": "colors"
+      },
+      {
+        "name": "The Rank-Without-Size Rule",
+        "body": "Rank by weight, small capitals and rules, not by size. Nothing between the 2.1rem title and 1.25rem exists.",
+        "section": "typography"
+      },
+      {
+        "name": "The Typeset Mathematics Rule",
+        "body": "Translated strings carry math in `$…$` runs. Inside a run, single Latin letters and short capital class names (P, NP) are italic variables, the O of Big-O stays upright, and `^x` or `^{…}` becomes a real superscript (0.7em, raised 0.55em in HTML; 0.72em with a -0.45em shift in SVG). `**…**` is bold. Never print a caret exponent.",
+        "section": "typography"
+      },
+      {
+        "name": "The Plain-Text Fallback Rule",
+        "body": "Where markup cannot live (document title, select options, aria-labels, SVG titles), pass the string through the plain-text converter, which strips the markers and maps exponents to Unicode superscripts.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "Lining tabular numerals are set on the root; every counter, reading and tick aligns digit for digit.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Sheet Rule",
+        "body": "Paper has no elevation. Separate with a rule, never with a shadow or a raised card.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Square Corner Rule",
+        "body": "Boxes have square corners. Roundness is reserved for data points.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** write every formula through the notation renderer: `$…$` in translations, italic variables, real superscripts.",
+      "**Do** use the plain-text converter wherever markup cannot render.",
+      "**Do** separate regions with 1px rules: ink for major divisions, hairline for minor ones.",
+      "**Do** rank headings with 600 weight, all small caps and 0.07em tracking in ruling green.",
+      "**Do** stamp outcomes in a square 1.5px ruled cell coloured by meaning.",
+      "**Do** draw every log scale with true 2 to 9 minor subdivisions so it reads as semi-log paper.",
+      "**Do** pair every table colour with the table number on the node."
+    ],
+    "donts": [
+      "**Don't** print exponents with a caret (k^n); set them as superscripts.",
+      "**Don't** round the corners of boxes or add shadows; circles are only for data marks.",
+      "**Don't** use green or red as decoration; green measures, red alarms.",
+      "**Don't** introduce a second typeface or sizes outside the scale.",
+      "**Don't** add blackboard, chalk or antique-paper texture; the ruling is the only ornament."
+    ]
+  }
+}

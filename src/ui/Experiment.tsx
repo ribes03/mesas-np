@@ -11,6 +11,7 @@ import {
 } from '../experiment/runExperiment'
 import { exponentialFit, linearFit } from '../experiment/fit'
 import { useI18n } from '../i18n'
+import { math } from './notation'
 import { RichText } from './RichText'
 import { downloadText } from './download'
 import { ExperimentChart, type ChartSeries } from './ExperimentChart'
@@ -31,7 +32,8 @@ interface ExperimentProps {
   version: string
 }
 
-const SERIES_COLORS = ['#2f5bd3', '#c62828', '#1a7f4b', '#8e44ad', '#b35c00', '#00838f']
+/** Series inks: distinct from the green ruling of the chart paper. */
+const SERIES_COLORS = ['#2b5fb4', '#c8402a', '#8a4f9e', '#9a6a12', '#16181b', '#4f6d7a']
 
 type Status = 'idle' | 'running' | 'finished' | 'cancelled' | 'failed'
 
@@ -133,7 +135,7 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
         }
       }
       return {
-        label: `${option?.label ?? keyOf(s)} · ${option?.notation ?? ''}`,
+        label: `${option?.label ?? keyOf(s)} · ${option?.notation.startsWith('O(') ? math(option.notation) : (option?.notation ?? '')}`,
         color: SERIES_COLORS[i % SERIES_COLORS.length],
         points: points[i].map((p) => ({ x: p.n, y: p.median, limited: p.limited })),
         fit,
@@ -157,7 +159,10 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
         <div className="experiment__settings">
           <label className="field">
             <span>
-              {t('experiment.upTo')} <output>{maxN}</output>
+              <span>
+                <RichText text={t('experiment.upTo')} />
+              </span>{' '}
+              <output>{maxN}</output>
             </span>
             <input
               type="range"
@@ -297,7 +302,9 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
               {chartSeries.map((s) => (
                 <li key={s.label}>
                   <span className="legend__swatch" style={{ background: s.color }} />
-                  {s.label}
+                  <span>
+                    <RichText text={s.label} />
+                  </span>
                 </li>
               ))}
             </ul>
@@ -313,8 +320,11 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
                 {chartSeries.map(
                   (s) =>
                     s.fit && (
-                      <li key={s.label} style={{ color: s.color }}>
-                        {s.label}: {s.fit.text}
+                      <li key={s.label}>
+                        <span className="legend__swatch legend__swatch--dashed" style={{ borderColor: s.color }} />
+                        <span>
+                          <RichText text={`${s.label}: ${s.fit.text}`} />
+                        </span>
                       </li>
                     ),
                 )}

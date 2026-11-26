@@ -4,10 +4,12 @@
  */
 export const en = {
   // Page
-  'app.title': 'Wedding Tables: P vs NP',
+  'app.title': 'Wedding Tables: $P vs NP$',
   'app.intro':
     'Seat every guest so that no two feuding guests share a table. **Checking** a seating plan is always fast. **Finding** one with 2 tables is fast too (there is a trick). With 3 or more tables, the best known methods blow up exponentially. Watch it happen.',
   'app.language': 'Language',
+  'app.language.en': 'English',
+  'app.language.es': 'Spanish',
   'app.solving': 'Solving without animation…',
   'footer.disclaimerTitle': "What this demo shows, and what it doesn't.",
   'footer.disclaimer':
@@ -28,27 +30,27 @@ export const en = {
   'algorithm.greedy.description': 'Each guest takes the lowest free table and never moves. Fast but may give up.',
 
   // Big-O
-  'complexity.verify': 'Checking looks at each feud once, so the work grows in step with the number of feuds.',
+  'complexity.verify': 'Checking looks at each feuding pair once, so the work grows in step with the number of feuding pairs.',
   'complexity.propagation':
-    'Each guest is seated once and each feud is looked at a fixed number of times; nothing is ever undone.',
+    'Each guest is seated once and each feuding pair is looked at a fixed number of times; nothing is ever undone.',
   'complexity.backtracking':
-    'In the worst case it tries every table for every guest, k × k × … × k = k^n combinations, before it can answer.',
-  'complexity.bruteForce': 'Each of the n guests can sit at any of the k tables, so there are k^n possible plans.',
+    'In the worst case it tries every table for every guest, $k × k × … × k = k^n$ combinations, before it can answer.',
+  'complexity.bruteForce': 'Each of the $n$ guests can sit at any of the $k$ tables, so there are $k^n$ possible plans.',
   'complexity.greedy': 'Each guest looks at their enemies once and takes the lowest free table, never undoing.',
-  'bigO.legend': 'n = guests · m = feuds · k = tables',
+  'bigO.legend': '$n$ = guests · $m$ = feuding pairs · $k$ = tables',
   'bigO.polynomial': 'polynomial',
   'bigO.exponential': 'exponential',
   'bigO.noProvenBound': 'no proven bound',
-  'bigO.whatTitle': 'What does O(…) mean?',
+  'bigO.whatTitle': 'What does $O(…)$ mean?',
   'bigO.whatBody1':
     'Big-O notation describes how the number of steps grows as the wedding gets larger, ignoring constant factors.',
   'bigO.whatBody2':
-    'O(n + m) means the work grows in proportion to guests plus feuds: twice the wedding, about twice the work. That is polynomial.',
+    '$O(n + m)$ means the work grows in proportion to guests plus feuding pairs: twice the wedding, about twice the work. That is polynomial.',
   'bigO.whatBody3':
-    'O(k^n) means each extra guest multiplies the work by k: with 3 tables, one more guest can triple it. That is exponential.',
+    '$O(k^n)$ means each extra guest multiplies the work by $k$: with 3 tables, one more guest can triple it. That is exponential.',
   'bigO.whatBody4':
-    'The split between polynomial and exponential is the whole point of this demo: it is the difference between P and (as far as anyone knows) NP-complete problems.',
-  'growth.change': 'n {from} → {to}:',
+    'The split between polynomial and exponential is the whole point of this demo: it is the difference between $P$ and (as far as anyone knows) $NP$-complete problems.',
+  'growth.change': '$n$ {from} → {to}:',
   'growth.grows': '{notation} grows by {delta} steps',
   'growth.shrinks': '{notation} shrinks by {delta} steps',
   'growth.times2': '{notation} doubles',
@@ -65,8 +67,8 @@ export const en = {
   'controls.label': 'Controls',
   'controls.wedding': 'Wedding',
   'controls.imported': 'Imported: **{label}**. Change any setting below to go back to a generated wedding.',
-  'controls.guests': 'Guests',
-  'controls.tables': 'Tables',
+  'controls.guests': 'Guests $n$',
+  'controls.tables': 'Tables $k$',
   'controls.difficulty': 'Difficulty',
   'difficulty.easy': 'easy',
   'difficulty.hard': 'hard',
@@ -105,7 +107,7 @@ export const en = {
   'io.formats': 'Weddings: JSON or DIMACS .col (the standard graph colouring format).',
   'io.imported': 'Imported {file}.',
   'io.importFailed': 'Could not import {file}: {reason}',
-  'io.importedLabel': '{file} ({guests} guests, {feuds} feuds)',
+  'io.importedLabel': '{file} ({guests} guests, {feuds} feuding pairs)',
   'io.fromLink': 'from link',
 
   // Errors raised while reading files and links
@@ -113,9 +115,9 @@ export const en = {
   'error.notObject': 'Expected a JSON object',
   'error.guestsList': '"guests" must be a list of names',
   'error.feudsList': '"feuds" must be a list of [guest, guest] index pairs',
-  'error.unknownGuest': 'Feud {a}-{b} refers to a guest that does not exist',
+  'error.unknownGuest': 'Feuding pair {a}-{b} refers to a guest that does not exist',
   'error.tooManyGuests': 'Too many guests ({count}); the limit is {limit}',
-  'error.tooManyFeuds': 'Too many feuds ({count}); the limit is {limit}',
+  'error.tooManyFeuds': 'Too many feuding pairs ({count}); the limit is {limit}',
   'error.dimacsHeader': 'Line {line}: expected "p edge <nodes> <edges>"',
   'error.dimacsNodeCount': 'Line {line}: invalid node count',
   'error.dimacsEdgeBeforeHeader': 'Line {line}: edge found before the "p" line',
@@ -128,15 +130,19 @@ export const en = {
   'error.invalidPlanUnseated': 'some guests are not seated',
 
   // Hall
-  'hall.label': 'Hall with {guests} guests and {feuds} feuds',
+  'hall.label': 'Hall with {guests} guests and {feuds} feuding pairs',
   'hall.guestAtTable': '{name}: table {table}',
   'hall.guestUnseated': '{name}: not seated',
+  'hall.caption': '**Hall.** {guests} guests, {feuds} feuding pairs. A red line joins feuding guests at the same table.',
+  'gauge.steps': 'steps',
+  'gauge.bound': 'bound',
+  'gauge.caption': 'Logarithmic ruler: the black bar is the steps taken so far, the red mark is the bound.',
 
   // Manual mode
   'manual.title': 'Manual mode',
   'manual.seated': 'Seated {seated} / {total}',
   'manual.conflicts': 'Conflicts:',
-  'manual.checked': 'Checked {count} feuds · {notation}',
+  'manual.checked': 'Checked {count} feuding pairs · {notation}',
   'manual.valid': 'Valid seating plan! Checking it was instant; finding it was the hard part.',
   'manual.hint': 'Click guests to change their table. Red lines are feuding guests at the same table.',
   'manual.clear': 'Clear seating',
@@ -163,14 +169,14 @@ export const en = {
   'counters.possiblePlans': 'Possible seating plans',
   'counters.bound': 'bound',
   'counters.worstCase': 'worst case',
-  'counters.boundBar': 'Steps used compared with the bound',
+  'counters.boundBar': 'Steps used against the bound, on a logarithmic ruler',
   'counters.everyPlan': 'Trying every plan: {notation}, {kind}',
 
   // Experiment
   'experiment.title': 'Experiment',
   'experiment.intro':
-    'For n = {first}, {second}, … up to the maximum, generate several **hard** weddings per size and count the steps each method takes. On a log scale, exponential growth is a rising straight line and polynomial growth stays nearly flat.',
-  'experiment.upTo': 'Up to n',
+    'For $n$ = {first}, {second}, … up to the maximum, generate several **hard** weddings per size and count the steps each method takes. On a log scale, exponential growth is a rising straight line and polynomial growth stays nearly flat.',
+  'experiment.upTo': 'Up to $n$',
   'experiment.samples': 'Weddings per size',
   'experiment.firstSeed': 'First seed',
   'experiment.stepLimit': 'Step limit per run',
@@ -190,16 +196,16 @@ export const en = {
   'experiment.logarithmic': 'Logarithmic',
   'experiment.placeholder': 'Run the experiment to draw the chart.',
   'experiment.hollow': 'Hollow points: some runs hit the step limit, so the real median is at least that high.',
-  'experiment.fitLinear': 'measured ≈ {a}·n',
-  'experiment.fitExponential': 'measured ≈ {c} · {b}^n',
+  'experiment.fitLinear': 'measured $≈ {a}·n$',
+  'experiment.fitExponential': 'measured $≈ {c} · {b}^n$',
   'experiment.fitNote':
     'Fits are measured on random hard weddings. Big-O is a worst-case upper bound, so measured counts are normally well below it. Dashed lines show the fits.',
   'chart.label': 'Median steps against number of guests',
-  'chart.xAxis': 'Guests (n)',
+  'chart.xAxis': 'Guests ($n$)',
   'chart.yAxis': 'Median steps',
   'chart.yAxisLog': 'Median steps (log scale)',
-  'chart.point': '{series}, n = {n}: median {median} steps',
-  'chart.pointLimited': '{series}, n = {n}: median {median} steps ({limited} runs hit the step limit)',
+  'chart.point': '{series}, $n$ = {n}: median {median} steps',
+  'chart.pointLimited': '{series}, $n$ = {n}: median {median} steps ({limited} runs hit the step limit)',
 }
 
 export type MessageKey = keyof typeof en

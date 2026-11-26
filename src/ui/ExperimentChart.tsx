@@ -1,4 +1,7 @@
 import { useI18n } from '../i18n'
+import { toPlainText } from './notation'
+import { SvgRichText } from './RichText'
+import { useMediaQuery } from './useMediaQuery'
 
 export interface ChartSeries {
   label: string
@@ -15,9 +18,9 @@ interface ExperimentChartProps {
   scale: 'linear' | 'log'
 }
 
-const W = 760
-const H = 380
-const M = { top: 20, right: 24, bottom: 48, left: 78 }
+/** Two geometries: on a phone the chart gets a narrower drawing so its text stays readable. */
+const WIDE = { W: 760, H: 380, M: { top: 16, right: 20, bottom: 50, left: 70 } }
+const NARROW = { W: 400, H: 340, M: { top: 14, right: 12, bottom: 50, left: 50 } }
 
 function niceStep(range: number, targetTicks: number): number {
   const raw = range / targetTicks
@@ -34,6 +37,8 @@ function fitSamples(from: number, to: number): number[] {
 /** Median steps against number of guests, hand-drawn in SVG, with a linear or log Y axis. */
 export function ExperimentChart({ series, xMin, xMax, scale }: ExperimentChartProps) {
   const { t, formatNumber, locale } = useI18n()
+  const narrow = useMediaQuery('(max-width: 760px)')
+  const { W, H, M } = narrow ? NARROW : WIDE
   const compact = new Intl.NumberFormat(locale, { notation: 'compact', maximumSignificantDigits: 3 })
   const allY = series.flatMap((s) => s.points.map((p) => p.y))
   const maxY = Math.max(1, ...allY)
@@ -54,22 +59,47 @@ export function ExperimentChart({ series, xMin, xMax, scale }: ExperimentChartPr
     yTicks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step)
   }
   const xTicks: number[] = []
-  const xStep = xMax - xMin > 30 ? 6 : xMax - xMin > 14 ? 4 : 2
+  const span = xMax - xMin
+  const xStep = narrow ? (span > 24 ? 12 : span > 12 ? 6 : 4) : span > 30 ? 6 : span > 14 ? 4 : 2
   for (let v = xMin; v <= xMax; v += xStep) xTicks.push(v)
+  // Semi-log paper: a printed line at every 2..9 inside each decade, heavier at the decades.
+  const minorY: number[] = []
+  if (scale === 'log') {
+    for (let d = 0; d < yTicks.length - 1; d++) for (let j = 2; j <= 9; j++) minorY.push(j * 10 ** d)
+  }
+  const verticals: number[] = []
+  for (let v = xMin; v <= xMax; v += 2) verticals.push(v)
 
   return (
-    <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('chart.label')}>
+    <svg className={narrow ? 'chart chart--narrow' : 'chart'} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('chart.label')}>
+      <g className="chart__minor">
+        {minorY.map((v) => (
+          <line key={v} x1={M.left} x2={W - M.right} y1={y(v)} y2={y(v)} />
+        ))}
+        {verticals.map((v) => (
+          <line key={v} x1={x(v)} x2={x(v)} y1={M.top} y2={M.top + plotH} />
+        ))}
+      </g>
       <g className="chart__grid">
         {yTicks.map((tick) => (
           <g key={tick}>
             <line x1={M.left} x2={W - M.right} y1={y(tick)} y2={y(tick)} />
-            <text x={M.left - 8} y={y(tick)} textAnchor="end" dominantBaseline="middle">
-              {compact.format(tick)}
+            <text x={M.left - 10} y={y(tick)} textAnchor="end" dominantBaseline="middle">
+              {scale === 'log' ? (
+                <>
+                  10
+                  <tspan dy="-0.45em" fontSize="0.75em">
+                    {Math.round(Math.log10(tick))}
+                  </tspan>
+                </>
+              ) : (
+                compact.format(tick)
+              )}
             </text>
           </g>
         ))}
         {xTicks.map((tick) => (
-          <text key={tick} x={x(tick)} y={H - M.bottom + 18} textAnchor="middle">
+          <text key={tick} className="chart__xtick" x={x(tick)} y={H - M.bottom + 20} textAnchor="middle">
             {tick}
           </text>
         ))}
@@ -77,11 +107,11 @@ export function ExperimentChart({ series, xMin, xMax, scale }: ExperimentChartPr
       <line className="chart__axis" x1={M.left} x2={W - M.right} y1={M.top + plotH} y2={M.top + plotH} />
       <line className="chart__axis" x1={M.left} x2={M.left} y1={M.top} y2={M.top + plotH} />
       <text className="chart__label" x={M.left + plotW / 2} y={H - 8} textAnchor="middle">
-        {t('chart.xAxis')}
+        <SvgRichText text={t('chart.xAxis')} />
       </text>
       <text
         className="chart__label"
-        transform={`translate(16 ${M.top + plotH / 2}) rotate(-90)`}
+        transform={`translate(18 ${M.top + plotH / 2}) rotate(-90)`}
         textAnchor="middle"
       >
         {t(scale === 'log' ? 'chart.yAxisLog' : 'chart.yAxis')}
@@ -93,9 +123,8 @@ export function ExperimentChart({ series, xMin, xMax, scale }: ExperimentChartPr
               key={`fit-${s.label}`}
               fill="none"
               stroke={s.color}
-              strokeWidth={1.5}
+              strokeWidth={1.25}
               strokeDasharray="5 4"
-              opacity={0.75}
               points={fitSamples(xMin, xMax)
                 .map((v) => [v, s.fit!.at(v)] as const)
                 .filter(([, w]) => Number.isFinite(w) && w <= maxY * 1.05)
@@ -109,7 +138,7 @@ export function ExperimentChart({ series, xMin, xMax, scale }: ExperimentChartPr
           <polyline
             fill="none"
             stroke={s.color}
-            strokeWidth={2.5}
+            strokeWidth={2}
             strokeLinejoin="round"
             points={s.points.map((p) => `${x(p.x)},${y(p.y)}`).join(' ')}
           />
@@ -118,18 +147,20 @@ export function ExperimentChart({ series, xMin, xMax, scale }: ExperimentChartPr
               key={p.x}
               cx={x(p.x)}
               cy={y(p.y)}
-              r={p.limited ? 5 : 3.5}
-              fill={p.limited ? '#fff' : s.color}
+              r={p.limited ? 4.5 : 3.25}
+              fill={p.limited ? '#fbfbf9' : s.color}
               stroke={s.color}
-              strokeWidth={2}
+              strokeWidth={1.5}
             >
               <title>
-                {t(p.limited ? 'chart.pointLimited' : 'chart.point', {
-                  series: s.label,
-                  n: p.x,
-                  median: formatNumber(p.y, Number.isInteger(p.y) ? 0 : 1),
-                  limited: p.limited,
-                })}
+                {toPlainText(
+                  t(p.limited ? 'chart.pointLimited' : 'chart.point', {
+                    series: s.label,
+                    n: p.x,
+                    median: formatNumber(p.y, Number.isInteger(p.y) ? 0 : 1),
+                    limited: p.limited,
+                  }),
+                )}
               </title>
             </circle>
           ))}

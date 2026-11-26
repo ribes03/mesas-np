@@ -39,7 +39,7 @@ Usa siempre estos términos, tanto en pantalla como en el código:
 |---|---|
 | Boda | Wedding |
 | Invitado / invitados | Guest / guests |
-| Enfado / enfados | Feud / feuds |
+| Pareja enfadada / parejas enfadadas (dos invitados enfadados) | Feuding pair / feuding pairs (en el código: `Feud`, `feuds`) |
 | Mesa / mesas | Table / tables |
 | Reparto | Seating plan |
 | Salón | Hall |
@@ -98,7 +98,7 @@ Sin librería de i18n.
 
 ### Terminología en español
 
-En `es.ts` se usan de forma coherente los términos de la columna izquierda del glosario de este documento (Boda, Invitado, Enfado, Mesa, Reparto, Salón, etc.).
+En `es.ts` se usan de forma coherente los términos de la columna izquierda del glosario de este documento (Boda, Invitado, Pareja enfadada, Mesa, Reparto, Salón, etc.).
 
 ## Stack
 
@@ -215,7 +215,7 @@ Para cualquier k. Recorre los invitados en orden; a cada uno le prueba las mesas
 
 ## Coste en notación O grande
 
-En todo el documento, n = invitados, m = enfados, k = mesas. Una pequeña leyenda con estas tres definiciones está siempre visible en la página.
+En todo el documento, n = invitados, m = parejas enfadadas, k = mesas. Una pequeña leyenda con estas tres definiciones está siempre visible en la página.
 
 ### Valores de referencia
 
@@ -232,7 +232,7 @@ En todo el documento, n = invitados, m = enfados, k = mesas. Una pequeña leyend
   - `Steps: 1,204,551 · worst case O(k^n) = 3^40 ≈ 1.2 × 10^19`
 
   Para cotas polinómicas, una barra fina con los pasos usados frente a la cota. Para cotas exponenciales, solo los dos números.
-- **Modo manual**: tras cada comprobación, "Checked 94 feuds · O(m)".
+- **Modo manual**: tras cada comprobación, "Checked 94 feuding pairs · O(m)".
 - **Deslizador de invitados**: al cambiar n, cómo cambia cada cota, p. ej. "n 40 → 41: O(n + m) grows by a few steps; O(3^n) triples".
 - **Gráfica del Experimento**: cada serie lleva su notación en la leyenda. Se muestra el crecimiento medido: un ajuste lineal "≈ a·n" para la serie de 2 mesas y un ajuste exponencial en escala logarítmica "≈ c · b^n" para la de 3 mesas, con b a dos decimales. La página indica que se miden sobre bodas difíciles aleatorias y que la O grande es una cota superior del peor caso, así que los recuentos medidos suelen quedar muy por debajo.
 - **Nota desplegable** "What does O(…) mean?", de tres o cuatro frases: la notación describe cómo crece el número de pasos al crecer la boda, ignorando factores constantes, y la separación polinómico/exponencial es el objeto de la demo.
@@ -246,7 +246,7 @@ Una sola página con tres zonas.
 
 - Invitados colocados en círculo, como nodos SVG con su nombre.
 - Color de relleno según la mesa; gris si aún no está sentado. Además del color, cada nodo muestra el número de mesa (no depender solo del color).
-- Enfados como líneas finas; en rojo y más gruesas cuando los dos extremos comparten mesa.
+- Parejas enfadadas como líneas finas; en rojo y más gruesas cuando los dos extremos comparten mesa.
 - **Modo manual**: clic en un invitado lo pasa a la mesa siguiente. El verificador se ejecuta tras cada clic y marca los conflictos. Así se experimenta que comprobar es inmediato y encontrar no.
 
 ### Controles (lateral)

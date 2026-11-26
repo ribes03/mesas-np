@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useI18n } from '../i18n'
-import { RichText } from './RichText'
+import { toPlainText } from './notation'
+import { MathInline, RichText } from './RichText'
 
 export interface AlgorithmOption {
   id: string
@@ -68,7 +69,7 @@ export function Controls(props: ControlsProps) {
 
   return (
     <aside className="panel controls" aria-label={t('controls.label')}>
-      <section>
+      <section className="controls__wedding">
         <h2>{t('controls.wedding')}</h2>
         {importedLabel && (
           <p className="note">
@@ -77,7 +78,10 @@ export function Controls(props: ControlsProps) {
         )}
         <label className="field">
           <span>
-            {t('controls.guests')} <output>{settings.n}</output>
+            <span>
+              <RichText text={t('controls.guests')} />
+            </span>{' '}
+            <output>{settings.n}</output>
           </span>
           <input
             type="range"
@@ -89,13 +93,17 @@ export function Controls(props: ControlsProps) {
           />
           {props.guestsNote && (
             <span className="growth-note" role="status">
-              {props.guestsNote}
+              <RichText text={props.guestsNote} />
             </span>
           )}
         </label>
         <div className="field">
-          <span>{t('controls.tables')}</span>
-          <div className="segmented" role="radiogroup" aria-label={t('controls.tables')}>
+          <span>
+            <span>
+              <RichText text={t('controls.tables')} />
+            </span>
+          </span>
+          <div className="segmented" role="radiogroup" aria-label={toPlainText(t('controls.tables'))}>
             {props.tableChoices.map((k) => (
               <button
                 key={k}
@@ -149,64 +157,7 @@ export function Controls(props: ControlsProps) {
         </div>
       </section>
 
-      <section>
-        <h2>{t('controls.method')}</h2>
-        <label className="field">
-          <span className="visually-hidden">{t('controls.method')}</span>
-          <select
-            value={settings.algorithm}
-            disabled={locked}
-            onChange={(e) => onChange({ algorithm: e.target.value })}
-          >
-            {algorithms.map((a) => (
-              <option key={a.id} value={a.id} disabled={!a.supported}>
-                {a.name} · {a.notation}
-                {a.supported ? '' : ` ${t('controls.notForTables', { k: settings.k })}`}
-              </option>
-            ))}
-          </select>
-        </label>
-        {current && (
-          <div className="method-info">
-            <p className="complexity">
-              <code>{current.notation}</code>
-              <span className={`badge badge--${current.kind}`}>
-                {t(current.kind === 'polynomial' ? 'bigO.polynomial' : 'bigO.exponential')}
-              </span>
-            </p>
-            <p className="note">{current.explanation}</p>
-            <p className="note">{current.description}</p>
-          </div>
-        )}
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={settings.heuristic}
-            disabled={locked || !current?.usesHeuristic}
-            onChange={(e) => onChange({ heuristic: e.target.checked })}
-          />
-          <span>{t('controls.heuristic')}</span>
-        </label>
-        <label className="field field--inline">
-          <span>{t('controls.stepLimit')}</span>
-          <input
-            type="number"
-            min={1}
-            max={props.maxStepLimit}
-            step={100000}
-            value={settings.stepLimit}
-            disabled={locked}
-            onChange={(e) => {
-              const stepLimit = Number(e.target.value)
-              if (Number.isInteger(stepLimit) && stepLimit >= 1 && stepLimit <= props.maxStepLimit) {
-                onChange({ stepLimit })
-              }
-            }}
-          />
-        </label>
-      </section>
-
-      <section>
+      <section className="controls__playback">
         <h2>{t('controls.playback')}</h2>
         <div className="buttons">
           {playing ? (
@@ -250,7 +201,66 @@ export function Controls(props: ControlsProps) {
         </button>
       </section>
 
-      <section>
+      <section className="controls__method">
+        <h2>{t('controls.method')}</h2>
+        <label className="field">
+          <span className="visually-hidden">{t('controls.method')}</span>
+          <select
+            value={settings.algorithm}
+            disabled={locked}
+            onChange={(e) => onChange({ algorithm: e.target.value })}
+          >
+            {algorithms.map((a) => (
+              <option key={a.id} value={a.id} disabled={!a.supported}>
+                {a.name} · {toPlainText(a.notation)}
+                {a.supported ? '' : ` ${t('controls.notForTables', { k: settings.k })}`}
+              </option>
+            ))}
+          </select>
+        </label>
+        {current && (
+          <div className="method-info">
+            <p className="complexity">
+              {current.notation.startsWith('O(') ? <MathInline tex={current.notation} /> : current.notation}
+              <span className={`badge badge--${current.kind}`}>
+                {t(current.kind === 'polynomial' ? 'bigO.polynomial' : 'bigO.exponential')}
+              </span>
+            </p>
+            <p className="note">
+              <RichText text={current.explanation} />
+            </p>
+            <p className="note">{current.description}</p>
+          </div>
+        )}
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={settings.heuristic}
+            disabled={locked || !current?.usesHeuristic}
+            onChange={(e) => onChange({ heuristic: e.target.checked })}
+          />
+          <span>{t('controls.heuristic')}</span>
+        </label>
+        <label className="field field--inline">
+          <span>{t('controls.stepLimit')}</span>
+          <input
+            type="number"
+            min={1}
+            max={props.maxStepLimit}
+            step={100000}
+            value={settings.stepLimit}
+            disabled={locked}
+            onChange={(e) => {
+              const stepLimit = Number(e.target.value)
+              if (Number.isInteger(stepLimit) && stepLimit >= 1 && stepLimit <= props.maxStepLimit) {
+                onChange({ stepLimit })
+              }
+            }}
+          />
+        </label>
+      </section>
+
+      <section className="controls__manual">
         <h2>{t('controls.manualMode')}</h2>
         <label className="check">
           <input type="checkbox" checked={manualMode} onChange={(e) => props.onManualMode(e.target.checked)} />

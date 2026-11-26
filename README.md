@@ -20,11 +20,11 @@ The page lets you *see* that jump: the steps of the 3-table search grow along a 
 
 ## The screen
 
-- **Header.** EN / ES language switch. Below it, a bar that is always visible, with the legend `n = guests · m = feuds · k = tables` and a "What does O(…) mean?" note.
+- **Header.** EN / ES language switch. Below it, a bar that is always visible, with the legend `n = guests · m = feuding pairs · k = tables` and a "What does O(…) mean?" note.
 - **Controls (left).** Guests (4–60), tables (2, 3, 4), difficulty (easy / hard / impossible), seed and *New wedding*. Method (each one shows its Big-O, a polynomial/exponential badge and a one-line reason), the DSATUR heuristic and a step limit. Play, Pause, Step, Step back, Reset, speed, and *Solve without animation*. Manual mode. *Copy link*, and import/export.
-- **Hall (centre).** Guests on a circle, in their table's colour and with the table number; grey means not seated yet. Feuds are thin lines, red and thick when both guests share a table. In manual mode you click a guest to move them to the next table, and every click runs the checker ("Checked 94 feuds · O(m)").
+- **Hall (centre).** Guests on a circle, in their table's colour and with the table number; grey means not seated yet. Feuding pairs are thin lines, red and thick when both guests share a table. In manual mode you click a guest to move them to the next table, and every click runs the checker ("Checked 94 feuding pairs · O(m)").
 - **Timeline.** Drag through the event log to go backwards and forwards (the last 300,000 events are kept).
-- **Counters (right).** Seated now, seatings, undos, steps, time and result. Below them, the method's bound worked out for this wedding (for example `bound O(n + m) = 40 + 94 = 134`, with a bar, or `worst case O(k^n) = 3^40 ≈ 1.22 × 10^19`), and the size of the search space `k^n`.
+- **Counters (right).** Seated now, seatings, undos, steps, time and result. Below them, the method's bound worked out for this wedding (for example "bound O(n + m) = 40 + 94 = 134" or "worst case O(kⁿ) = 3⁴⁰ ≈ 1.22 × 10¹⁹"), drawn on a strip of semi-log paper (a log ruler from 10⁰ to the bound, with the steps so far as a black bar and the bound as a red mark), and the size of the search space kⁿ.
 - **Experiment (below).** Median steps against `n` on many hard weddings, run in a Web Worker, with a linear or log scale, fitted growth (`≈ a·n`, `≈ c · b^n`) and CSV export.
 
 ## Running it
@@ -90,6 +90,10 @@ The three layers only talk through events: algorithms emit them, the player appl
 
 A method running fast on the cases tried here is **empirical evidence, not a proof**. The app is for learning how a method works and for trying to break it with hard cases. A claim about a method's worst-case cost needs a separate mathematical proof. Big-O figures on the page are worst-case upper bounds; the counts measured on random weddings are normally far below them.
 
+## Design
+
+The page is set like a scientific text on semi-log paper: STIX Two Text with italic variables and true superscripts (kⁿ, 10¹⁴), black ink on a white sheet, green ruling only where there is data, and red reserved for clashes and exponential growth. On semi-log paper an exponential is a straight line, which is exactly what the Experiment chart shows. The design system is described in [DESIGN.md](DESIGN.md).
+
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The bundled STIX Two Text fonts are under the SIL Open Font License ([src/assets/fonts/OFL.txt](src/assets/fonts/OFL.txt)).

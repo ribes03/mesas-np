@@ -23,3 +23,9 @@ dist-ssr
 *.sln
 *.sw?
 .playwright-mcp/
+
+# Design work files (sketches, review captures)
+.impeccable/mocks/
+.impeccable/review/
+.impeccable/build/
+.impeccable/questions/
