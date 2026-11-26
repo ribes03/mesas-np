@@ -1,0 +1,95 @@
+# Wedding Tables: P vs NP
+
+An interactive page that uses wedding seating to show the difference between **checking** a solution and **finding** one, and between polynomial and exponential growth.
+
+**Live demo:** _coming soon_
+
+![Screenshot: the hall with guests on a circle, the controls on the left and the counters on the right](docs/screenshot.png)
+
+## What it is
+
+There are `n` guests and a list of **feuds**: pairs of guests who must not share a table. There are `k` tables, with no limit on chairs. Is there a seating plan in which no feuding pair shares a table?
+
+This is graph k-colouring: guests are nodes, feuds are edges, tables are colours.
+
+- **Checking** a seating plan is always fast: look at each feud once, `O(m)`.
+- **Finding** a plan with **2 tables** is fast too: seat someone, push their enemies to the other table, and so on (propagation, `O(n + m)`).
+- **Finding** a plan with **3 or more tables** is NP-complete. The backtracking search shown here can take `O(k^n)` steps, and no known method avoids exponential growth in the worst case.
+
+The page lets you *see* that jump: the steps of the 3-table search grow along a straight line on a log scale, while the 2-table method stays almost flat.
+
+## The screen
+
+- **Header.** EN / ES language switch. Below it, a bar that is always visible, with the legend `n = guests · m = feuds · k = tables` and a "What does O(…) mean?" note.
+- **Controls (left).** Guests (4–60), tables (2, 3, 4), difficulty (easy / hard / impossible), seed and *New wedding*. Method (each one shows its Big-O, a polynomial/exponential badge and a one-line reason), the DSATUR heuristic and a step limit. Play, Pause, Step, Step back, Reset, speed, and *Solve without animation*. Manual mode. *Copy link*, and import/export.
+- **Hall (centre).** Guests on a circle, in their table's colour and with the table number; grey means not seated yet. Feuds are thin lines, red and thick when both guests share a table. In manual mode you click a guest to move them to the next table, and every click runs the checker ("Checked 94 feuds · O(m)").
+- **Timeline.** Drag through the event log to go backwards and forwards (the last 300,000 events are kept).
+- **Counters (right).** Seated now, seatings, undos, steps, time and result. Below them, the method's bound worked out for this wedding (for example `bound O(n + m) = 40 + 94 = 134`, with a bar, or `worst case O(k^n) = 3^40 ≈ 1.22 × 10^19`), and the size of the search space `k^n`.
+- **Experiment (below).** Median steps against `n` on many hard weddings, run in a Web Worker, with a linear or log scale, fitted growth (`≈ a·n`, `≈ c · b^n`) and CSV export.
+
+## Running it
+
+Requires Node.js 20 or newer (developed with Node 22).
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm test           # Vitest unit tests
+npm run build      # static site in dist/
+npm run preview    # serve dist/ locally
+```
+
+On WSL2, keep the project on the Linux file system (e.g. `~/projects/mesas-np`). If `http://localhost:5173` does not open from Windows, run `npm run dev -- --host` and use the network address Vite prints.
+
+`dist/` uses relative paths (`base: './'`), so it works from any sub-folder of any static server, including GitHub Pages. Pushing to `main` runs `.github/workflows/pages.yml`, which runs the tests, builds the site and publishes it.
+
+## Sharing and reproducing
+
+- **Copy link** puts the whole state in the URL: `n`, `k`, `difficulty`, `seed`, `algorithm`, `heuristic`, `lang`, and the timeline position `step`. Anyone who opens it sees the same wedding at the same step, and pressing Play gives the same final counters.
+- An **imported** wedding is encoded in the `#wedding=` fragment if it fits in 2,000 characters; otherwise the page asks you to share the file.
+- **Weddings** can be exported and imported as JSON or **DIMACS `.col`** (`p edge n m`, then `e u v` lines, nodes from 1), the standard format of graph-colouring benchmarks, so you can compare with external solvers or load published instances.
+- **Seating plans** that were found can be exported as JSON.
+
+URL parameters, file contents and CSV columns are never translated, so links and files work the same in both languages.
+
+## Reproducing an experiment
+
+1. In **Experiment**, choose the largest `n`, the number of weddings per size, the first seed, the step limit per run and the methods.
+2. Click **Run experiment**. It runs in a Web Worker, so the page stays responsive; you can cancel at any time.
+3. Click **Export CSV**. The `#` lines at the top record the app version and every parameter, then come the rows `n,seed,algorithm,events,undos,ms,result`.
+
+Wedding `i` of each size uses seed `firstSeed + i` and average degree 4.7 (the "hard" setting). With the same parameters, every column except `ms` is identical on any machine.
+
+## Adding your own algorithm
+
+1. Copy `src/algorithms/TEMPLATE.ts` to a new file and give it a new, stable `id`.
+2. Write `run(wedding, k, options)` as a generator that yields `seat`, `unseat`, `conflict` and finally `done` events. It must not depend on React.
+3. Fill in `complexity` (`notation`, `kind`, `explanationKey`, `evaluate`). For a method with no proven bound, use notation `"unknown"` and kind `'exponential'`.
+4. Add the texts for `nameKey`, `descriptionKey` and `complexity.explanationKey` to `src/i18n/en.ts` and `src/i18n/es.ts` (TypeScript reports any key missing from `es.ts`).
+5. Add one line to `ALGORITHMS` in `src/algorithms/registry.ts`.
+6. Run `npm test`: the shared tests check that every plan it reports as found passes `verify`.
+
+The method selector, the animation, the counters and the Experiment pick it up without any change in `src/ui/`. Whatever a method claims, the page checks its answer with the independent `verify`, and shows a visible error if a claimed plan is wrong.
+
+## Project layout
+
+```
+src/
+  model/        types, seeded generator (mulberry32), JSON/DIMACS formats, URL state
+  algorithms/   verify, propagation (twoTables), backtracking, Big-O helpers, registry, TEMPLATE
+  player/       turns events into hall state and counters; bounded event log for going back
+  experiment/   experiment runner, curve fits, Web Worker
+  i18n/         en.ts (defines the keys), es.ts, t() and the language context
+  ui/           Hall (SVG), Controls, Counters, Timeline, Experiment and chart
+  App.tsx       wires everything together
+```
+
+The three layers only talk through events: algorithms emit them, the player applies them, the view draws the player's state. Design choices made where the specification was open are listed in [DECISIONS.md](DECISIONS.md).
+
+## What the demo shows, and what it doesn't
+
+A method running fast on the cases tried here is **empirical evidence, not a proof**. The app is for learning how a method works and for trying to break it with hard cases. A claim about a method's worst-case cost needs a separate mathematical proof. Big-O figures on the page are worst-case upper bounds; the counts measured on random weddings are normally far below them.
+
+## License
+
+[MIT](LICENSE)
