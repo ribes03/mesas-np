@@ -63,11 +63,11 @@ Publishing: pushing to `main` runs `.github/workflows/pages.yml` (npm ci, npm te
 ## Current status (2026-11-26)
 
 All 15 acceptance criteria in SPEC.md were verified on this version:
-1 dev server loads without console errors; 2 `npm test` (98 tests); 3 propagation n=40 k=2 in ~60 ms; 4 hard n=40 k=3 seed 3 gives ~2.5 million undos; 5 production build blocks the main thread at most ~35 ms at max speed, pause and step respond; 6 build clean; 7 timeline back/forward redraws the hall; 8 a copied link reopened in a fresh page reaches the same final counters; 9 `.col` export/import gives the same verdict (UI and tests); 10 preview and a nested sub-folder copy work (fonts and Web Worker included); 11 registering TEMPLATE.ts shows it in the selector and the Experiment with no UI change; 12 no Spanish outside SPEC.md and es.ts; 13 Big-O notation, kind, evaluated bound and fits shown; 14 EN/ES switch keeps the run and puts `lang` in the link; 15 no `^` in visible text in either language.
+1 dev server loads without console errors; 2 `npm test` (98 tests); 3 propagation n=40 k=2 in ~60 ms; 4 hard n=40 k=3 seed 3 gives ~2.5 million undos; 5 no long task during playback (production ~35 ms, development 38–67 ms largest gap), pause and step respond; 6 build clean; 7 timeline back/forward redraws the hall; 8 a copied link reopened in a fresh page reaches the same final counters; 9 `.col` export/import gives the same verdict (UI and tests); 10 preview and a nested sub-folder copy work (fonts and Web Worker included); 11 registering TEMPLATE.ts shows it in the selector and the Experiment with no UI change; 12 no Spanish outside SPEC.md and es.ts; 13 Big-O notation, kind, evaluated bound and fits shown; 14 EN/ES switch keeps the run and puts `lang` in the link; 15 no `^` in visible text in either language.
 
 Not verified: opening the app from the Windows browser over WSL2, a real private window (a fresh automated page was used), focus rings and the green "found" stamp were not inspected visually.
 
 Known issues:
-- In the development build (`npm run dev`) playback at max speed can block the main thread for 100–450 ms; the production build stays under ~35 ms.
+- (investigated) A one-off 449 ms gap in `npm run dev` did not reproduce: 9 runs show no long task during playback (largest gap 38–67 ms, before the redesign 50–56 ms). Details in DECISIONS.md.
 - (fixed) Colours are CSS tokens; src/ui/designTokens.test.ts guards against literals.
 - (fixed) Crowded halls set guest names radially; checked free of overlaps for n = 4 to 60 in both languages.
