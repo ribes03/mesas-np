@@ -13,6 +13,7 @@ import {
 } from './model/format'
 import {
   MAX_GUESTS,
+  MAX_STEP_LIMIT,
   MIN_GUESTS,
   parseUrlState,
   serializeUrlState,
@@ -137,11 +138,20 @@ export default function App() {
   }, [mode, rate, session, setMode])
 
   // Open the shared position in the event log (the "step" URL parameter), once.
+  // Done in time-budgeted chunks, like playback, so a large step never freezes the page.
   useEffect(() => {
-    if (initialUrl.state.step > 0 && session.runId === 0) {
-      session.player.seek(initialUrl.state.step)
+    const target = initialUrl.state.step
+    if (target <= 0 || session.runId !== 0) return
+    let frame = 0
+    const chunk = () => {
+      const start = performance.now()
+      const p = session.player
+      while (p.position < target && performance.now() - start < 25 && p.advance(Math.min(5000, target - p.position)) > 0);
       rerender()
+      if (p.position < target && !p.atEnd) frame = requestAnimationFrame(chunk)
     }
+    frame = requestAnimationFrame(chunk)
+    return () => cancelAnimationFrame(frame)
     // Only for the first run, so a later Reset starts from step 0.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -262,6 +272,7 @@ export default function App() {
           settings={{ ...settings, algorithm: algorithm.id }}
           importedLabel={imported?.label ?? null}
           minGuests={MIN_GUESTS}
+          maxStepLimit={MAX_STEP_LIMIT}
           maxGuests={MAX_GUESTS}
           tableChoices={TABLE_CHOICES}
           algorithms={algorithmOptions}

@@ -8,6 +8,8 @@ export const MAX_GUESTS = 60
 export const TABLE_CHOICES = [2, 3, 4]
 /** Longest wedding fragment that is put into a shared link. */
 export const MAX_FRAGMENT_LENGTH = 2000
+/** Highest step limit accepted from a link (20 times the default). */
+export const MAX_STEP_LIMIT = 100_000_000
 
 /** Everything needed to reproduce what is on screen. */
 export interface AppState {
@@ -62,8 +64,9 @@ export function parseUrlState(search: string, hash: string): { state: AppState; 
   state.seed = readInt(params, 'seed', 0, 2 ** 32 - 1) ?? state.seed
   state.algorithm = params.get('algorithm') ?? state.algorithm
   state.heuristic = params.get('heuristic') === '1' || params.get('heuristic') === 'true'
-  state.stepLimit = readInt(params, 'limit', 1, Number.MAX_SAFE_INTEGER) ?? state.stepLimit
-  state.step = readInt(params, 'step', 0, Number.MAX_SAFE_INTEGER) ?? 0
+  state.stepLimit = readInt(params, 'limit', 1, MAX_STEP_LIMIT) ?? state.stepLimit
+  // A run never has more than stepLimit + 2 events (the limit, a conflict and done).
+  state.step = Math.min(readInt(params, 'step', 0, Number.MAX_SAFE_INTEGER) ?? 0, state.stepLimit + 2)
 
   const fragment = new URLSearchParams(hash.replace(/^#/, ''))
   const encoded = fragment.get('wedding')

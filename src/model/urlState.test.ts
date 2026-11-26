@@ -49,6 +49,12 @@ describe('URL state', () => {
     expect(state.step).toBe(0)
   })
 
+  it('caps the step limit and the step from a link', () => {
+    const { state } = parseUrlState('?limit=999999999999&step=999999999999', '')
+    expect(state.stepLimit).toBe(DEFAULT_STATE.stepLimit)
+    expect(state.step).toBe(DEFAULT_STATE.stepLimit + 2)
+  })
+
   it('warns about a malformed wedding fragment', () => {
     const { state, warnings } = parseUrlState('', '#wedding=%%%')
     expect(state.importedWedding).toBeNull()

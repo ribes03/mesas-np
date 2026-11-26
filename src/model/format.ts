@@ -5,6 +5,19 @@ import { makeWedding, type SeatingPlan, type Wedding } from './types'
 export const WEDDING_FORMAT = 'wedding-tables/wedding'
 export const SEATING_PLAN_FORMAT = 'wedding-tables/seating-plan'
 
+/** Largest imported wedding accepted, checked before anything is allocated. */
+export const MAX_IMPORT_GUESTS = 5000
+export const MAX_IMPORT_FEUDS = 200_000
+
+function checkSize(guests: number, feuds: number) {
+  if (guests > MAX_IMPORT_GUESTS) {
+    throw new Error(`Too many guests (${guests}); the limit is ${MAX_IMPORT_GUESTS.toLocaleString('en-US')}`)
+  }
+  if (feuds > MAX_IMPORT_FEUDS) {
+    throw new Error(`Too many feuds (${feuds}); the limit is ${MAX_IMPORT_FEUDS.toLocaleString('en-US')}`)
+  }
+}
+
 export interface WeddingJson {
   format: typeof WEDDING_FORMAT
   version: 1
@@ -35,6 +48,7 @@ export function weddingFromJson(text: string): Wedding {
   if (!Array.isArray(guests) || !guests.every((g) => typeof g === 'string')) {
     throw new Error('"guests" must be a list of names')
   }
+  if (Array.isArray(feuds)) checkSize(guests.length, feuds.length)
   if (
     !Array.isArray(feuds) ||
     !feuds.every((f) => Array.isArray(f) && f.length === 2 && f.every(Number.isInteger))
@@ -71,6 +85,7 @@ export function weddingFromDimacs(text: string): Wedding {
       }
       n = Number(parts[2])
       if (!Number.isInteger(n) || n < 0) throw new Error(`Line ${i + 1}: invalid node count`)
+      checkSize(n, 0)
     } else if (parts[0] === 'e') {
       if (n === null) throw new Error(`Line ${i + 1}: edge found before the "p" line`)
       const u = Number(parts[1])
@@ -79,6 +94,7 @@ export function weddingFromDimacs(text: string): Wedding {
         throw new Error(`Line ${i + 1}: invalid edge "${lines[i].trim()}"`)
       }
       pairs.push([u - 1, v - 1])
+      checkSize(n, pairs.length)
     }
     // Other line types (e.g. "n" node weights) are not used and are skipped.
   }
@@ -127,6 +143,7 @@ export function decodeWeddingCompact(text: string): Wedding {
   const match = /^([0-9a-z]+)\.([0-9a-z_-]*)$/.exec(text)
   if (!match) throw new Error('The wedding in the link is malformed')
   const n = parseInt(match[1], 36)
+  checkSize(n, match[2] ? match[2].split('_').length : 0)
   const pairs: [number, number][] = match[2]
     ? match[2].split('_').map((pair) => {
         const [a, b] = pair.split('-').map((x) => parseInt(x, 36))

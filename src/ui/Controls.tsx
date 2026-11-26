@@ -23,6 +23,7 @@ interface ControlsProps {
   /** Set when the wedding was imported; generator settings are then inactive. */
   importedLabel: string | null
   minGuests: number
+  maxStepLimit: number
   maxGuests: number
   tableChoices: number[]
   algorithms: AlgorithmOption[]
@@ -161,12 +162,13 @@ export function Controls(props: ControlsProps) {
           <input
             type="number"
             min={1}
+            max={props.maxStepLimit}
             step={100000}
             value={settings.stepLimit}
             disabled={locked}
             onChange={(e) => {
               const stepLimit = Number(e.target.value)
-              if (Number.isInteger(stepLimit) && stepLimit >= 1) onChange({ stepLimit })
+              if (Number.isInteger(stepLimit) && stepLimit >= 1 && stepLimit <= props.maxStepLimit) onChange({ stepLimit })
             }}
           />
         </label>

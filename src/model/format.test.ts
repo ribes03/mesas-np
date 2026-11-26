@@ -84,6 +84,11 @@ describe('compact URL encoding', () => {
   it('rejects malformed input', () => {
     expect(() => decodeWeddingCompact('???')).toThrow()
   })
+
+  it('rejects absurd guest counts before allocating them', () => {
+    expect(() => decodeWeddingCompact('zzzzzzzz.')).toThrow(/Too many guests/)
+    expect(() => weddingFromDimacs('p edge 99999999 0\n')).toThrow(/Too many guests/)
+  })
 })
 
 describe('seatingPlanToJson', () => {
