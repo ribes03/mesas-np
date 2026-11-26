@@ -5,10 +5,25 @@ import { generateByDifficulty } from './model/generator'
 import { randomSeed } from './model/random'
 import { formatBigCount, searchSpaceSize } from './model/searchSpace'
 import { UNSEATED, type Wedding } from './model/types'
-import { DEFAULT_STATE, MAX_GUESTS, MIN_GUESTS, TABLE_CHOICES } from './model/urlState'
+import {
+  parseWeddingFile,
+  seatingPlanToJson,
+  weddingToDimacs,
+  weddingToJson,
+} from './model/format'
+import {
+  MAX_GUESTS,
+  MIN_GUESTS,
+  parseUrlState,
+  serializeUrlState,
+  TABLE_CHOICES,
+  type AppState,
+} from './model/urlState'
 import { Player } from './player/player'
 import { Controls, type AlgorithmOption, type WeddingSettings } from './ui/Controls'
 import { Counters } from './ui/Counters'
+import { downloadText } from './ui/download'
+import { ImportExport } from './ui/ImportExport'
 import { formatDuration } from './ui/formatDuration'
 import { Hall } from './ui/Hall'
 import { Timeline } from './ui/Timeline'
@@ -32,17 +47,22 @@ interface Session {
   runId: number
 }
 
+type Message = { text: string; kind: 'info' | 'error' } | null
+
+/** State from the address bar, read once when the page opens. */
+const initialUrl = parseUrlState(window.location.search, window.location.hash)
+
 export default function App() {
-  const [settings, setSettings] = useState<WeddingSettings>(() => ({
-    n: DEFAULT_STATE.n,
-    k: DEFAULT_STATE.k,
-    difficulty: DEFAULT_STATE.difficulty,
-    seed: DEFAULT_STATE.seed,
-    algorithm: DEFAULT_STATE.algorithm,
-    heuristic: DEFAULT_STATE.heuristic,
-    stepLimit: DEFAULT_STATE.stepLimit,
-  }))
-  const [imported, setImported] = useState<{ wedding: Wedding; label: string } | null>(null)
+  const [settings, setSettings] = useState<WeddingSettings>(() => {
+    const { n, k, difficulty, seed, algorithm, heuristic, stepLimit } = initialUrl.state
+    return { n, k, difficulty, seed, algorithm, heuristic, stepLimit }
+  })
+  const [imported, setImported] = useState<{ wedding: Wedding; label: string } | null>(() =>
+    initialUrl.state.importedWedding ? { wedding: initialUrl.state.importedWedding, label: 'from link' } : null,
+  )
+  const [message, setMessage] = useState<Message>(() =>
+    initialUrl.warnings.length ? { text: initialUrl.warnings.join(' '), kind: 'error' } : null,
+  )
   const [runId, setRunId] = useState(0)
   const [modeState, setModeState] = useState<{ session: Session | null; mode: Mode }>({ session: null, mode: 'idle' })
   const [speed, setSpeed] = useState(DEFAULT_SPEED)
@@ -84,11 +104,11 @@ export default function App() {
     let frame = 0
     let last = performance.now()
     let carry = 0
-    const tick = (now: number) => {
-      const dt = Math.max(0, now - last)
-      last = now
-      const p = current.player
+    const tick = () => {
       const start = performance.now()
+      const dt = start - last
+      last = start
+      const p = current.player
       if (mode === 'solving' || rate === Infinity) {
         while (performance.now() - start < (mode === 'solving' ? 25 : FRAME_BUDGET_MS) && p.advance(5000) > 0);
       } else {
@@ -106,6 +126,7 @@ export default function App() {
       current.elapsedMs += dt
       rerender()
       if (p.atEnd) {
+        current.elapsedMs += performance.now() - start // the work done in this last frame
         setMode('idle')
         return
       }
@@ -114,6 +135,59 @@ export default function App() {
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
   }, [mode, rate, session, setMode])
+
+  // Open the shared position in the event log (the "step" URL parameter), once.
+  useEffect(() => {
+    if (initialUrl.state.step > 0 && session.runId === 0) {
+      session.player.seek(initialUrl.state.step)
+      rerender()
+    }
+    // Only for the first run, so a later Reset starts from step 0.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Keep the address bar in step with the settings (the timeline position is added by Copy link).
+  const appState = (step: number): AppState => ({
+    ...settings,
+    algorithm: algorithm.id,
+    step,
+    importedWedding,
+  })
+  const { search: urlSearch, hash: urlHash } = serializeUrlState(appState(0))
+  useEffect(() => {
+    window.history.replaceState(null, '', `${window.location.pathname}${urlSearch}${urlHash}`)
+  }, [urlSearch, urlHash])
+
+  const copyLink = async () => {
+    const { search, hash, weddingIncluded } = serializeUrlState(appState(player.position))
+    if (!weddingIncluded) {
+      setMessage({
+        text: 'This imported wedding is too large to fit in a link (over 2,000 characters). Export it and share the file instead.',
+        kind: 'error',
+      })
+      return
+    }
+    const url = `${window.location.origin}${window.location.pathname}${search}${hash}`
+    try {
+      await navigator.clipboard.writeText(url)
+      setMessage({ text: `Link copied (step ${player.position.toLocaleString('en-US')}).`, kind: 'info' })
+    } catch {
+      window.prompt('Copy this link:', url)
+    }
+  }
+
+  const fileStem = imported
+    ? `wedding-imported-n${wedding.guests.length}`
+    : `wedding-n${n}-${difficulty}-seed${seed}`
+  const importFile = async (file: File) => {
+    try {
+      const parsed = parseWeddingFile(file.name, await file.text())
+      setImported({ wedding: parsed, label: `${file.name} (${parsed.guests.length} guests, ${parsed.feuds.length} feuds)` })
+      setMessage({ text: `Imported ${file.name}.`, kind: 'info' })
+    } catch (e) {
+      setMessage({ text: `Could not import ${file.name}: ${(e as Error).message}`, kind: 'error' })
+    }
+  }
 
   const changeSettings = useCallback((patch: Partial<WeddingSettings>) => {
     if ('n' in patch || 'difficulty' in patch || 'seed' in patch) setImported(null)
@@ -219,7 +293,23 @@ export default function App() {
             setMode('idle')
             setManualMode(on)
           }}
-        />
+        >
+          <ImportExport
+            canExportPlan={player.result === 'found' && error === null}
+            message={message}
+            onCopyLink={copyLink}
+            onImport={importFile}
+            onExportWeddingJson={() => downloadText(`${fileStem}.json`, weddingToJson(wedding), 'application/json')}
+            onExportWeddingCol={() => downloadText(`${fileStem}.col`, weddingToDimacs(wedding))}
+            onExportPlan={() =>
+              downloadText(
+                `seating-plan-${fileStem}-k${k}.json`,
+                seatingPlanToJson(wedding, player.plan, k, algorithm.id),
+                'application/json',
+              )
+            }
+          />
+        </Controls>
 
         <div className="stage">
           <Hall

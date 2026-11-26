@@ -427,3 +427,11 @@ button.wide {
 .footer .version {
   font-variant-numeric: tabular-nums;
 }
+
+h2.subhead {
+  margin-top: 0.9rem;
+}
+
+.note--info {
+  color: var(--good);
+}
