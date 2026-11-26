@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { generateByDifficulty, generateWedding, guestNames } from '../model/generator'
+import { generateByDifficulty, generateWedding, guestNames, STRUCTURES } from '../model/generator'
 import { makeWedding, type Wedding } from '../model/types'
 import { Player } from '../player/player'
 import { backtracking } from './backtracking'
@@ -43,6 +43,24 @@ describe('divide and conquer', () => {
     // Both answers must occur, or the comparison would prove little.
     expect(verdicts.found).toBeGreaterThan(50)
     expect(verdicts.none).toBeGreaterThan(50)
+  })
+
+  it('gives the same verdict as backtracking on 300 small weddings of every structure (k = 2, 3, 4)', () => {
+    const counts = { found: 0, none: 0 }
+    for (let i = 0; i < 300; i++) {
+      const structure = STRUCTURES[i % 3]
+      const k = 2 + (Math.floor(i / 3) % 3)
+      const n = 6 + (i % 9) // 6..14 guests
+      const averageDegree = [1.5, 2.5, 3.5, 4.7, 6][i % 5]
+      const wedding = generateWedding({ n, averageDegree, seed: 20_000 + i, structure })
+      const expected = runToEnd(backtracking, wedding, k).result
+      const actual = runToEnd(divideAndConquer, wedding, k)
+      expect(actual.result, `${structure} n=${n} k=${k} seed=${20_000 + i}`).toBe(expected)
+      if (actual.result === 'found') expect(isValidSeatingPlan(wedding, actual.plan, k)).toBe(true)
+      counts[actual.result as 'found' | 'none']++
+    }
+    expect(counts.found).toBeGreaterThan(50)
+    expect(counts.none).toBeGreaterThan(30)
   })
 
   it('replays exactly: the events rebuild the returned plan, and unseating is strictly last-in first-out', () => {

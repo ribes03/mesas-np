@@ -21,6 +21,7 @@ export interface WeddingSettings {
   n: number
   k: number
   difficulty: 'easy' | 'hard' | 'impossible'
+  structure: 'random' | 'clustered' | 'tree'
   seed: number
   algorithm: string
   heuristic: boolean
@@ -60,6 +61,7 @@ interface ControlsProps {
 }
 
 const DIFFICULTIES = ['easy', 'hard', 'impossible'] as const
+const STRUCTURES = ['random', 'clustered', 'tree'] as const
 
 export function Controls(props: ControlsProps) {
   const { t, formatNumber } = useI18n()
@@ -133,6 +135,24 @@ export function Controls(props: ControlsProps) {
                 onClick={() => onChange({ difficulty: d })}
               >
                 {t(`difficulty.${d}`)}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="field">
+          <span>{t('controls.structure')}</span>
+          <div className="segmented" role="radiogroup" aria-label={t('controls.structure')}>
+            {STRUCTURES.map((structure) => (
+              <button
+                key={structure}
+                type="button"
+                role="radio"
+                aria-checked={!importedLabel && settings.structure === structure}
+                className={!importedLabel && settings.structure === structure ? 'active' : ''}
+                disabled={busy}
+                onClick={() => onChange({ structure })}
+              >
+                {t(`structure.${structure}`)}
               </button>
             ))}
           </div>

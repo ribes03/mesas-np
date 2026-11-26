@@ -2,7 +2,7 @@ import { DEFAULT_STEP_LIMIT } from '../algorithms/events'
 import { isLanguage, type Language } from '../i18n/languages'
 import { LocalizedError } from './errors'
 import { decodeWeddingCompact, encodeWeddingCompact } from './format'
-import { DIFFICULTIES, type Difficulty } from './generator'
+import { DIFFICULTIES, STRUCTURES, type Difficulty, type Structure } from './generator'
 import type { Wedding } from './types'
 
 export const MIN_GUESTS = 4
@@ -18,6 +18,8 @@ export interface AppState {
   n: number
   k: number
   difficulty: Difficulty
+  /** How feuds are laid out; `random` (the default) is never written to the link. */
+  structure: Structure
   seed: number
   algorithm: string
   heuristic: boolean
@@ -40,6 +42,7 @@ export const DEFAULT_STATE: AppState = {
   n: 12,
   k: 3,
   difficulty: 'hard',
+  structure: 'random',
   seed: 1,
   algorithm: 'backtracking',
   heuristic: false,
@@ -72,6 +75,8 @@ export function parseUrlState(search: string, hash: string): { state: AppState; 
   if (difficulty && (DIFFICULTIES as string[]).includes(difficulty)) {
     state.difficulty = difficulty as Difficulty
   }
+  const structure = params.get('structure')
+  if (structure && (STRUCTURES as string[]).includes(structure)) state.structure = structure as Structure
   state.seed = readInt(params, 'seed', 0, 2 ** 32 - 1) ?? state.seed
   state.algorithm = params.get('algorithm') ?? state.algorithm
   state.heuristic = params.get('heuristic') === '1' || params.get('heuristic') === 'true'
@@ -108,6 +113,7 @@ export function serializeUrlState(state: AppState): SerializedUrl {
   if (!state.importedWedding) {
     params.set('n', String(state.n))
     params.set('difficulty', state.difficulty)
+    if (state.structure !== 'random') params.set('structure', state.structure)
     params.set('seed', String(state.seed))
   }
   params.set('k', String(state.k))

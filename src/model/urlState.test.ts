@@ -14,6 +14,7 @@ describe('URL state', () => {
       n: 40,
       k: 2,
       difficulty: 'impossible',
+      structure: 'clustered',
       seed: 777,
       algorithm: 'propagation',
       heuristic: true,
@@ -39,6 +40,14 @@ describe('URL state', () => {
     const result = serializeUrlState({ ...DEFAULT_STATE, importedWedding: big })
     expect(result.weddingIncluded).toBe(false)
     expect(result.hash).toBe('')
+  })
+
+  it('keeps links without a structure exactly as before', () => {
+    const { search } = serializeUrlState({ ...DEFAULT_STATE, n: 20, seed: 5 })
+    expect(search).not.toContain('structure')
+    expect(parseUrlState('?n=20&seed=5', '').state.structure).toBe('random')
+    expect(parseUrlState('?structure=tree', '').state.structure).toBe('tree')
+    expect(parseUrlState('?structure=nope', '').state.structure).toBe('random')
   })
 
   it('ignores invalid values', () => {

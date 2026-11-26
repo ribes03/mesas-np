@@ -148,8 +148,8 @@ export default function App() {
   const i18n = useMemo(() => createI18n(language), [language])
   const { t, formatNumber, locale } = i18n
   const [settings, setSettings] = useState<WeddingSettings>(() => {
-    const { n, k, difficulty, seed, algorithm, heuristic, stepLimit } = initialUrl.state
-    return { n, k, difficulty, seed, algorithm, heuristic, stepLimit }
+    const { n, k, difficulty, structure, seed, algorithm, heuristic, stepLimit } = initialUrl.state
+    return { n, k, difficulty, structure, seed, algorithm, heuristic, stepLimit }
   })
   // `fileName` is null when the wedding came from a link.
   const [imported, setImported] = useState<{ wedding: Wedding; fileName: string | null } | null>(() =>
@@ -173,11 +173,11 @@ export default function App() {
   })
   const [, rerender] = useReducer((x: number) => x + 1, 0)
 
-  const { n, k, difficulty, seed, heuristic, stepLimit } = settings
+  const { n, k, difficulty, structure, seed, heuristic, stepLimit } = settings
   const importedWedding = imported?.wedding ?? null
   const wedding = useMemo(
-    () => importedWedding ?? generateByDifficulty(n, difficulty, seed),
-    [importedWedding, n, difficulty, seed],
+    () => importedWedding ?? generateByDifficulty(n, difficulty, seed, structure),
+    [importedWedding, n, difficulty, seed, structure],
   )
   const algorithm = resolveAlgorithm(settings.algorithm, k)
 
@@ -295,7 +295,7 @@ export default function App() {
 
   const fileStem = imported
     ? `wedding-imported-n${wedding.guests.length}`
-    : `wedding-n${n}-${difficulty}-seed${seed}`
+    : `wedding-n${n}-${difficulty}${structure === 'random' ? '' : `-${structure}`}-seed${seed}`
   const importFile = async (file: File) => {
     try {
       const parsed = parseWeddingFile(file.name, await file.text())
@@ -309,7 +309,7 @@ export default function App() {
   }
 
   const changeSettings = (patch: Partial<WeddingSettings>) => {
-    if ('n' in patch || 'difficulty' in patch || 'seed' in patch) setImported(null)
+    if ('n' in patch || 'difficulty' in patch || 'seed' in patch || 'structure' in patch) setImported(null)
     // Remember the wedding before a guest-count change, to show how the bounds grow.
     if (patch.n !== undefined && patch.n !== wedding.guests.length) {
       setGrowthFrom({ n: wedding.guests.length, m: wedding.feuds.length })
@@ -387,8 +387,8 @@ export default function App() {
   const feuds = wedding.feuds.length
   // Feuds of the same wedding with one more guest, to preview how every bound grows.
   const nextFeuds = useMemo(
-    () => (n < MAX_GUESTS ? generateByDifficulty(n + 1, difficulty, seed).feuds.length : null),
-    [n, difficulty, seed],
+    () => (n < MAX_GUESTS ? generateByDifficulty(n + 1, difficulty, seed, structure).feuds.length : null),
+    [n, difficulty, seed, structure],
   )
   let guestsNote: string | null = null
   if (!imported && growthFrom && growthFrom.n !== guests) {
