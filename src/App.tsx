@@ -23,7 +23,9 @@ import {
 import { Player } from './player/player'
 import { Controls, type AlgorithmOption, type WeddingSettings } from './ui/Controls'
 import { Counters } from './ui/Counters'
+import { defaultSeries } from './experiment/runExperiment'
 import { downloadText } from './ui/download'
+import { Experiment, type SeriesOption } from './ui/Experiment'
 import { ImportExport } from './ui/ImportExport'
 import { formatDuration } from './ui/formatDuration'
 import { Hall } from './ui/Hall'
@@ -48,6 +50,16 @@ interface Session {
   runId: number
 }
 
+/** Every (algorithm, tables) pair the Experiment can chart, straight from the registry. */
+const defaults = defaultSeries(ALGORITHMS)
+const SERIES_OPTIONS: SeriesOption[] = ALGORITHMS.flatMap((a) =>
+  TABLE_CHOICES.filter((k) => a.supports(k)).map((k) => ({
+    algorithmId: a.id,
+    k,
+    label: `${a.name}, ${k} tables`,
+    defaultOn: defaults.some((d) => d.algorithmId === a.id && d.k === k),
+  })),
+)
 type Message = { text: string; kind: 'info' | 'error' } | null
 
 /** State from the address bar, read once when the page opens. */
@@ -375,6 +387,13 @@ export default function App() {
           error={error}
         />
       </main>
+
+      <Experiment
+        seriesOptions={SERIES_OPTIONS}
+        maxGuests={MAX_GUESTS}
+        maxStepLimit={MAX_STEP_LIMIT}
+        version={__APP_VERSION__}
+      />
 
       <footer className="footer">
         <p>
