@@ -17,16 +17,17 @@ This is graph k-colouring: guests are nodes, feuds are edges, tables are colours
 - **Checking** a seating plan is always fast: look at each feud once, `O(m)`.
 - **Finding** a plan with **2 tables** is fast too: seat someone, push their enemies to the other table, and so on (propagation, `O(n + m)`).
 - **Finding** a plan with **3 or more tables** is NP-complete. The backtracking search shown here can take `O(k^n)` steps, and no known method avoids exponential growth in the worst case.
+- **Divide and conquer** shows where structure helps: whenever the guests still unseated fall into groups with no feuds between them, each group is solved on its own and the costs add up instead of multiplying (kᵃ + kᵇ instead of kᵃ⁺ᵇ). Inside a group it seats forced guests and tries every table for a *bridge guest* that breaks the group apart. No better worst-case bound is proven for it in general; it is fast when the wedding breaks into small independent groups, and slower than plain backtracking when backtracking happens to need no undos (for example easy weddings, where its own bookkeeping costs more).
 
 The page lets you *see* that jump: the steps of the 3-table search grow along a straight line on a log scale, while the 2-table method stays almost flat.
 
 ## The screen
 
 - **Header.** EN / ES language switch. Below it, a bar that is always visible, with the legend `n = guests · m = feuding pairs · k = tables` and a "What does O(…) mean?" note.
-- **Controls (left).** Guests (4–60), tables (2, 3, 4), difficulty (easy / hard / impossible), seed and *New wedding*. Method (each one shows its Big-O, a polynomial/exponential badge and a one-line reason), the DSATUR heuristic and a step limit. Play, Pause, Step, Step back, Reset, speed, and *Solve without animation*. Manual mode. *Copy link*, and import/export.
+- **Controls (left).** Guests (4–60), tables (2, 3, 4), difficulty (easy / hard / impossible), wedding structure (random / clustered / tree), seed and *New wedding*. Method (each one shows its Big-O, a polynomial/exponential badge and a one-line reason), the DSATUR heuristic and a step limit. Play, Pause, Step, Step back, Reset, speed, and *Solve without animation*. Manual mode. *Copy link*, and import/export.
 - **Hall (centre).** Guests on a circle, in their table's colour and with the table number; grey means not seated yet. Feuding pairs are thin lines, red and thick when both guests share a table. In manual mode you click a guest to move them to the next table, and every click runs the checker ("Checked 94 feuding pairs · O(m)").
 - **Timeline.** Drag through the event log to go backwards and forwards (the last 300,000 events are kept).
-- **Counters (right).** Seated now, seatings, undos, steps, time and result. Below them, the method's bound worked out for this wedding (for example "bound O(n + m) = 40 + 94 = 134" or "worst case O(kⁿ) = 3⁴⁰ ≈ 1.22 × 10¹⁹"), drawn on a strip of semi-log paper (a log ruler from 10⁰ to the bound, with the steps so far as a black bar and the bound as a red mark), and the size of the search space kⁿ.
+- **Counters (right).** Seated now, seatings, undos, steps, time and result. Below them, the method's bound worked out for this wedding (for example "bound O(n + m) = 40 + 94 = 134" or "worst case O(kⁿ) = 3⁴⁰ ≈ 1.22 × 10¹⁹"), drawn on a strip of semi-log paper (a log ruler from 10⁰ to the bound, with the steps so far as a black bar and the bound as a red mark), and the size of the search space kⁿ. For divide and conquer, three more counters (splits, largest group solved, current recursion depth) and a line with the gain of the latest split, e.g. "3 independent groups of 4, 5 and 10 guests: 3⁴ + 3⁵ + 3¹⁰ = 59,373 instead of 3¹⁹ = 1,162,261,467". While a split is active the hall outlines each independent group, letters its members and marks the bridge guest with a diamond.
 - **Experiment (below).** Median steps against `n` on many hard weddings, run in a Web Worker, with a linear or log scale, fitted growth (`≈ a·n`, `≈ c · b^n`) and CSV export.
 
 ## Running it
@@ -54,18 +55,26 @@ On WSL2, keep the project on the Linux file system (e.g. `~/projects/mesas-np`).
 
 URL parameters, file contents and CSV columns are never translated, so links and files work the same in both languages.
 
+## Wedding structures
+
+- **random** (default): feuds chosen uniformly among all pairs, the original generator. Old links and seeds give exactly the same weddings.
+- **clustered**: several groups of consecutive guests with many feuds inside each group and only a few between groups; divide and conquer can solve the groups separately.
+- **tree**: feuds form a random tree plus a few extra pairs (none on easy).
+
+The structure is part of the link (`structure=clustered` or `tree`) and can be chosen in the Experiment.
+
 ## Reproducing an experiment
 
-1. In **Experiment**, choose the largest `n`, the number of weddings per size, the first seed, the step limit per run and the methods.
+1. In **Experiment**, choose the largest `n`, the number of weddings per size, the first seed, the step limit per run, the wedding structure and the methods.
 2. Click **Run experiment**. It runs in a Web Worker, so the page stays responsive; you can cancel at any time.
-3. Click **Export CSV**. The `#` lines at the top record the app version and every parameter, then come the rows `n,seed,algorithm,events,undos,ms,result`.
+3. Click **Export CSV**. The `#` lines at the top record the app version and every parameter, then come the rows `n,seed,algorithm,structure,events,undos,splits,ms,result,capped`.
 
 Wedding `i` of each size uses seed `firstSeed + i` and average degree 4.7 (the "hard" setting). With the same parameters, every column except `ms` is identical on any machine.
 
 ## Adding your own algorithm
 
 1. Copy `src/algorithms/TEMPLATE.ts` to a new file and give it a new, stable `id`.
-2. Write `run(wedding, k, options)` as a generator that yields `seat`, `unseat`, `conflict` and finally `done` events. It must not depend on React.
+2. Write `run(wedding, k, options)` as a generator that yields `seat`, `unseat`, `conflict` and finally `done` events (and, if it splits the wedding, `split`, `enterGroup`, `leaveGroup`, `join` and `bridge`, with `emitsSplits: true`). It must not depend on React.
 3. Fill in `complexity` (`notation`, `kind`, `explanationKey`, `evaluate`). For a method with no proven bound, use notation `"unknown"` and kind `'exponential'`.
 4. Add the texts for `nameKey`, `descriptionKey` and `complexity.explanationKey` to `src/i18n/en.ts` and `src/i18n/es.ts` (TypeScript reports any key missing from `es.ts`).
 5. Add one line to `ALGORITHMS` in `src/algorithms/registry.ts`.
@@ -78,7 +87,7 @@ The method selector, the animation, the counters and the Experiment pick it up w
 ```
 src/
   model/        types, seeded generator (mulberry32), JSON/DIMACS formats, URL state
-  algorithms/   verify, propagation (twoTables), backtracking, Big-O helpers, registry, TEMPLATE
+  algorithms/   verify, propagation (twoTables), backtracking, divide and conquer, Big-O helpers, registry, TEMPLATE
   player/       turns events into hall state and counters; bounded event log for going back
   experiment/   experiment runner, curve fits, Web Worker
   i18n/         en.ts (defines the keys), es.ts, t() and the language context
