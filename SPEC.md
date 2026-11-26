@@ -14,11 +14,11 @@ Además, la aplicación debe poder **enseñarse a terceros**: cualquier caso o r
 
 ## El problema
 
-- Hay `n` invitados y una lista de **enfados**: parejas que no pueden compartir mesa.
+- Hay `n` invitados y una lista de **parejas enfadadas**: parejas de invitados que no pueden compartir mesa.
 - Hay `k` mesas. No hay límite de sillas por mesa.
 - Pregunta: ¿existe un reparto en el que ninguna pareja enfadada coincida?
 
-Formalmente es la k-coloración de un grafo: invitados = nodos, enfados = aristas, mesas = colores.
+Formalmente es la k-coloración de un grafo: invitados = nodos, parejas enfadadas = aristas, mesas = colores.
 Con k = 2 está en P (comprobar si el grafo es bipartito). Con k ≥ 3 es NP-completo.
 
 ## Idioma
@@ -104,6 +104,7 @@ En `es.ts` se usan de forma coherente los términos de la columna izquierda del 
 
 - Vite + React + TypeScript. Sin librerías de UI, de grafos ni de gráficas.
 - Dibujo con SVG hecho a mano.
+- Tipografía STIX Two Text alojada en el propio proyecto (licencia OFL); no es una dependencia npm.
 - Tests con Vitest.
 
 ## Estructura
@@ -116,6 +117,8 @@ src/
     random.ts         PRNG con semilla (mulberry32)
     format.ts         importar y exportar bodas (JSON y DIMACS .col)
     urlState.ts       estado de la aplicación <-> parámetros de la URL
+    searchSpace.ts    kⁿ con BigInt y su formato
+    errors.ts         errores con clave de traducción
   algorithms/
     verify.ts         verificador
     twoTables.ts      propagación en cadena (BFS)
@@ -123,6 +126,8 @@ src/
     events.ts         tipos de evento que emiten los algoritmos
     registry.ts       lista de algoritmos disponibles
     TEMPLATE.ts       ejemplo mínimo comentado para añadir un algoritmo
+    complexity.ts     cotas de referencia y aritmética de la notación O grande
+    runner.ts         ejecutar un algoritmo hasta el final (tests y Experimento)
   player/
     player.ts         aplica eventos al estado; registro de eventos; avanzar y retroceder
   ui/
@@ -130,7 +135,14 @@ src/
     Controls.tsx
     Counters.tsx
     Timeline.tsx      barra para arrastrar por el registro de eventos
-    Experiment.tsx    gráfica de pasos frente a n
+    Experiment.tsx    controles del Experimento
+    ExperimentChart.tsx  gráfica de pasos frente a n sobre papel semilogarítmico
+    LogRuler.tsx      regla logarítmica de pasos frente a la cota
+    notation.ts       notación matemática: cursivas, superíndices, texto plano
+    RichText.tsx      texto traducido con **negrita** y $fórmulas$
+  experiment/         ejecución del Experimento, ajustes y Web Worker
+  i18n/               en.ts, es.ts, t() y el contexto de idioma
+  assets/fonts/       STIX Two Text (licencia OFL)
   App.tsx
 ```
 
@@ -150,11 +162,13 @@ Todo algoritmo cumple esta interfaz y se da de alta en `registry.ts`:
 
 ```ts
 interface Algorithm {
-  id: string;                  // estable; se usa en la URL
-  name: string;                // se muestra en el selector
-  description: string;
+  id: string;                   // estable; se usa en la URL
+  nameKey: string;              // clave de traducción del nombre del selector
+  descriptionKey: string;       // clave de traducción de la descripción
   supports(k: number): boolean; // p. ej. la propagación solo admite k = 2
-  run(wedding: Wedding, k: number): Generator<SolverEvent>;
+  usesHeuristic?: boolean;      // si la casilla de heurística le afecta
+  complexity: Complexity;       // ver abajo
+  run(wedding: Wedding, k: number, options?: { heuristic?: boolean; stepLimit?: number }): Generator<SolverEvent>;
 }
 ```
 
@@ -189,7 +203,7 @@ type SolverEvent =
 
 ### 1. Comprobar (`verify.ts`)
 
-Recibe una boda y un reparto completo. Recorre la lista de enfados una vez y devuelve las parejas en conflicto. Coste O(m), con m = número de enfados.
+Recibe una boda y un reparto completo. Recorre la lista de parejas enfadadas una vez y devuelve las que comparten mesa. Coste O(m), con m = número de parejas enfadadas.
 
 ### 2. Dos mesas (`twoTables.ts`)
 
@@ -205,7 +219,7 @@ Para cualquier k. Recorre los invitados en orden; a cada uno le prueba las mesas
 
 ## Generador de bodas
 
-- Parámetros: `n`, grado medio de enfados por invitado, semilla.
+- Parámetros: `n`, grado medio (parejas enfadadas por invitado), semilla.
 - Mismos parámetros y misma semilla producen siempre la misma boda.
 - Tres ajustes de dificultad para k = 3:
   - **easy**: grado medio 2.
@@ -228,15 +242,25 @@ En todo el documento, n = invitados, m = parejas enfadadas, k = mesas. Una peque
 
 - **Selector de método**: cada método muestra su notación, una etiqueta "polynomial" o "exponential" y la frase de explicación.
 - **Contadores**: junto al número de pasos en vivo, la cota evaluada para la boda actual con la aritmética visible. Ejemplos:
-  - `Steps: 87 · bound O(n + m) = 40 + 94 = 134`
-  - `Steps: 1,204,551 · worst case O(k^n) = 3^40 ≈ 1.2 × 10^19`
+  - Steps: 87 · bound O(n + m) = 40 + 94 = 134
+  - Steps: 1,204,551 · worst case O(kⁿ) = 3⁴⁰ ≈ 1.22 × 10¹⁹
 
-  Para cotas polinómicas, una barra fina con los pasos usados frente a la cota. Para cotas exponenciales, solo los dos números.
+  Para todas las cotas, polinómicas y exponenciales, se muestran los dos números (pasos y cota) y debajo una **regla logarítmica**: una franja de papel semilogarítmico de 10⁰ a la década de la cota, con los pasos dados como barra negra (con su valor al final) y la cota como marca roja, y un pie de una línea que lo explica. Al ser logarítmica sirve también para cotas exponenciales, donde una barra lineal marcaría siempre 0 %.
 - **Modo manual**: tras cada comprobación, "Checked 94 feuding pairs · O(m)".
-- **Deslizador de invitados**: al cambiar n, cómo cambia cada cota, p. ej. "n 40 → 41: O(n + m) grows by a few steps; O(3^n) triples".
-- **Gráfica del Experimento**: cada serie lleva su notación en la leyenda. Se muestra el crecimiento medido: un ajuste lineal "≈ a·n" para la serie de 2 mesas y un ajuste exponencial en escala logarítmica "≈ c · b^n" para la de 3 mesas, con b a dos decimales. La página indica que se miden sobre bodas difíciles aleatorias y que la O grande es una cota superior del peor caso, así que los recuentos medidos suelen quedar muy por debajo.
+- **Deslizador de invitados**: al cambiar n, cómo cambia cada cota, p. ej. "n 40 → 41: O(n + m) grows by 3 steps; O(3ⁿ) triples". Mientras no se cambia n, la línea muestra la vista previa de n → n + 1.
+- **Gráfica del Experimento**: cada serie lleva su notación en la leyenda. Se muestra el crecimiento medido: un ajuste lineal "≈ a·n" para la serie de 2 mesas y un ajuste exponencial en escala logarítmica "≈ c · bⁿ" para la de 3 mesas, con b a dos decimales. La página indica que se miden sobre bodas difíciles aleatorias y que la O grande es una cota superior del peor caso, así que los recuentos medidos suelen quedar muy por debajo.
 - **Nota desplegable** "What does O(…) mean?", de tres o cuatro frases: la notación describe cómo crece el número de pasos al crecer la boda, ignorando factores constantes, y la separación polinómico/exponencial es el objeto de la demo.
 - No añadir O grande donde no aporta: botones, importar/exportar, barra de tiempo.
+
+## Diseño visual
+
+La referencia completa está en `DESIGN.md` y en el contrato de dirección de `.impeccable/surfaces/`. En resumen:
+
+- **Dirección "papel semilogarítmico"**: hoja blanca fría, tinta negra, rayado verde solo donde hay datos (regla logarítmica, cuadrícula de la gráfica, títulos de sección) y rojo reservado para los choques y lo exponencial. Esquinas rectas, filetes de 1 px, sin tarjetas ni sombras, sin decorado de pizarra ni de papel antiguo.
+- **Tipografía**: STIX Two Text en toda la página; variables en cursiva, etiquetas en versalitas, cifras tabulares.
+- **Notación matemática**: los exponentes son superíndices reales (kⁿ, 3⁴⁰, 10¹⁹), nunca `k^n`. En los textos traducidos las fórmulas se marcan con `$…$`, como en LaTeX; donde no cabe formato (opciones de un desplegable, tooltips, aria-label, título de la pestaña) se usan superíndices Unicode (O(kⁿ)).
+- **Gráfica del Experimento** sobre rayado semilogarítmico real (líneas en 2…9 de cada década), donde una exponencial es una recta.
+- **Distribución**: tres columnas; los controles de reproducción quedan en la primera pantalla; en pantallas anchas el salón y los contadores se quedan fijos al desplazar; en el móvil el orden es boda, salón, reproducción, modo manual, contadores, método y compartir.
 
 ## Pantalla
 
@@ -266,7 +290,8 @@ Una sola página con tres zonas.
 - Veces que se ha deshecho.
 - Tiempo transcurrido.
 - Resultado: hay reparto, no hay reparto o límite alcanzado.
-- Texto fijo con el tamaño del espacio de búsqueda: repartos posibles = k^n (con BigInt y notación científica si es grande).
+- Texto fijo con el tamaño del espacio de búsqueda: repartos posibles = kⁿ (con BigInt y notación científica si es grande).
+- La cota del método con su aritmética y la regla logarítmica (ver "Coste en notación O grande").
 
 ### Experimento (pestaña o sección inferior)
 
@@ -281,13 +306,13 @@ Una sola página con tres zonas.
 
 ### Enlace que reproduce el caso
 
-- Todo el estado relevante vive en la URL: `n`, `k`, `difficulty`, `seed`, `algorithm`, `heuristic` y, opcionalmente, la posición en el registro de eventos (`step`).
+- Todo el estado relevante vive en la URL: `n`, `k`, `difficulty`, `seed`, `algorithm`, `heuristic`, `lang` y, opcionalmente, el límite de pasos (`limit`, solo si no es el de por defecto) y la posición en el registro de eventos (`step`).
 - Botón de copiar enlace. Abrir ese enlace en otra máquina muestra exactamente la misma boda y el mismo recorrido.
 - Para bodas importadas (sin semilla), el enlace incluye la boda codificada en el fragmento `#` si cabe en 2.000 caracteres; si no, se avisa de que hay que compartir el archivo.
 
 ### Importar y exportar
 
-- **Boda**: exportar e importar en JSON propio y en **DIMACS `.col`**, el formato estándar de coloración de grafos (`p edge n m` y una línea `e u v` por enfado, con nodos numerados desde 1). Permite contrastar los casos con solvers externos y cargar instancias de referencia publicadas.
+- **Boda**: exportar e importar en JSON propio y en **DIMACS `.col`**, el formato estándar de coloración de grafos (`p edge n m` y una línea `e u v` por pareja enfadada, con nodos numerados desde 1). Permite contrastar los casos con solvers externos y cargar instancias de referencia publicadas.
 - **Reparto**: exportar la solución encontrada en JSON.
 - **Experimento**: exportar los resultados en CSV (`n, seed, algorithm, events, undos, ms, result`) e incluir en la cabecera los parámetros usados y la versión de la aplicación.
 
@@ -300,7 +325,7 @@ Una sola página con tres zonas.
 ### Repositorio
 
 - Inicializar git con un `.gitignore` adecuado y commits por fases.
-- `README.md` con: qué es, captura o descripción de la pantalla, cómo arrancarlo, cómo añadir un algoritmo propio, cómo reproducir un experimento y enlace a la demo publicada (dejar el hueco).
+- `README.md` con: qué es, captura o descripción de la pantalla, cómo arrancarlo, cómo añadir un algoritmo propio, cómo reproducir un experimento, enlace a la demo publicada (https://ribes03.github.io/mesas-np/) y mención de que la interfaz está en inglés y en español.
 - Licencia MIT.
 - La versión de `package.json` se muestra en el pie de la página y en los CSV exportados.
 
@@ -329,6 +354,7 @@ Incluir en el README y en un texto breve de la propia página: que un algoritmo 
 12. No queda español en el repositorio fuera de `SPEC.md` y `src/i18n/es.ts`: ni en identificadores, ni en nombres de archivo, ni en textos de pantalla, ni en comentarios.
 13. Todo método muestra su notación y su tipo; los contadores muestran la cota evaluada para la boda actual; el Experimento muestra el crecimiento ajustado de ambas series. Hay tests de `complexity.evaluate` en los algoritmos incluidos y de los dos ajustes.
 14. La interfaz está disponible en inglés y en español: selector EN / ES en la cabecera, `lang` en el enlace compartido, y cambiar de idioma no reinicia nada.
+15. Toda la notación usa superíndices reales y variables en cursiva (kⁿ, 3⁴⁰, 10¹⁹); en ningún texto visible aparece `^`. Hay tests del analizador de notación.
 
 ## Entorno: WSL2
 

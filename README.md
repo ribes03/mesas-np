@@ -2,7 +2,9 @@
 
 An interactive page that uses wedding seating to show the difference between **checking** a solution and **finding** one, and between polynomial and exponential growth.
 
-**Live demo:** https://ribes03.github.io/mesas-np/ (add `?lang=es` for Spanish)
+**Live demo:** https://ribes03.github.io/mesas-np/
+
+The interface is available in **English and Spanish**: use the EN / ES switch in the header, or open the demo with `?lang=es` (Spanish) or `?lang=en` (English). The first visit follows your browser language.
 
 ![Screenshot: the hall with guests on a circle, the controls on the left and the counters on the right](docs/screenshot.png)
 
