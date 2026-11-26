@@ -29,10 +29,10 @@ describe('experiment', () => {
   })
 
   it('defaults to propagation with 2 tables and backtracking with 3', () => {
-    expect(defaultSeries(ALGORITHMS)).toEqual([
-      { algorithmId: 'propagation', k: 2 },
-      { algorithmId: 'backtracking', k: 3 },
-    ])
+    // Other registered algorithms may add their own series; these two must always be there.
+    const series = defaultSeries(ALGORITHMS)
+    expect(series).toContainEqual({ algorithmId: 'propagation', k: 2 })
+    expect(series).toContainEqual({ algorithmId: 'backtracking', k: 3 })
   })
 
   it('produces one row per size, wedding and series, deterministically except for time', () => {

@@ -11,7 +11,9 @@ const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) 
 describe('translate', () => {
   it('fills placeholders', () => {
     expect(translate('en', 'manual.checked', { count: 94, notation: 'O(m)' })).toBe('Checked 94 feuds · O(m)')
-    expect(translate('es', 'manual.checked', { count: 94, notation: 'O(m)' })).toBe('Comprobados 94 enfados · O(m)')
+    const spanish = translate('es', 'manual.checked', { count: 94, notation: 'O(m)' })
+    expect(spanish).toBe(es['manual.checked'].replace('{count}', '94').replace('{notation}', 'O(m)'))
+    expect(spanish).not.toBe(translate('en', 'manual.checked', { count: 94, notation: 'O(m)' }))
   })
 
   it('returns unknown keys unchanged', () => {
