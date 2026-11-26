@@ -33,7 +33,14 @@ interface ExperimentProps {
 }
 
 /** Series inks: distinct from the green ruling of the chart paper. */
-const SERIES_COLORS = ['#2b5fb4', '#c8402a', '#8a4f9e', '#9a6a12', '#16181b', '#4f6d7a']
+const SERIES_COLORS = [
+  'var(--table-2)',
+  'var(--signal)',
+  'var(--table-4)',
+  'var(--ochre)',
+  'var(--ink)',
+  'var(--table-6)',
+]
 
 type Status = 'idle' | 'running' | 'finished' | 'cancelled' | 'failed'
 

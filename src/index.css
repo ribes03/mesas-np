@@ -44,6 +44,21 @@
   --signal: #c8402a;
   --ochre: #8f620f;
   --tint: rgb(22 24 27 / 0.05);
+  --field: #ffffff;
+  --ink-hover: #2c3036;
+  --selection: #cfe4d9;
+  --feud: #a4aaa3;
+  --veil: rgb(251 251 249 / 0.78);
+  --scrollbar: rgb(22 24 27 / 0.35);
+
+  /* Data colours: one per table (0 = not seated yet). */
+  --table-unseated: #dcded9;
+  --table-1: #e3a33a;
+  --table-2: #2b5fb4;
+  --table-3: #2f8f6a;
+  --table-4: #8a4f9e;
+  --table-5: #b5652b;
+  --table-6: #4f6d7a;
 
   --text-xs: 0.78rem;
   --text-sm: 0.875rem;
@@ -60,7 +75,7 @@
   font-kerning: normal;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  scrollbar-color: rgb(22 24 27 / 0.35) transparent;
+  scrollbar-color: var(--scrollbar) transparent;
   scrollbar-width: thin;
 }
 
@@ -73,7 +88,7 @@ body {
 }
 
 ::selection {
-  background: #cfe4d9;
+  background: var(--selection);
   color: var(--ink);
 }
 
@@ -149,7 +164,7 @@ button.primary {
 }
 
 button.primary:hover:not(:disabled) {
-  background: #2c3036;
+  background: var(--ink-hover);
 }
 
 button.primary:disabled {
@@ -169,7 +184,7 @@ select {
   border: 1px solid var(--ink);
   border-radius: 0;
   padding: 0.28rem 0.5rem;
-  background: #fff;
+  background: var(--field);
 }
 
 select {
@@ -178,7 +193,7 @@ select {
   background:
     linear-gradient(45deg, transparent 50%, var(--ink) 50%) calc(100% - 13px) 55% / 5px 5px no-repeat,
     linear-gradient(-45deg, transparent 50%, var(--ink) 50%) calc(100% - 8px) 55% / 5px 5px no-repeat,
-    #fff;
+    var(--field);
 }
 
 input[type='range'],
@@ -649,13 +664,13 @@ h2.subhead {
   inset: 0;
   display: grid;
   place-items: center;
-  background: rgb(251 251 249 / 0.78);
+  background: var(--veil);
   font-style: italic;
   font-size: var(--text-lg);
 }
 
 .feud {
-  stroke: #a4aaa3;
+  stroke: var(--feud);
   stroke-width: 0.9;
 }
 

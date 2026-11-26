@@ -13,6 +13,9 @@ colors:
   signal: "#c8402a"
   ochre: "#8f620f"
   field: "#ffffff"
+  feud: "#a4aaa3"
+  ink-hover: "#2c3036"
+  selection: "#cfe4d9"
   table-unseated: "#dcded9"
   table-1: "#e3a33a"
   table-2: "#2b5fb4"
@@ -175,7 +178,9 @@ A cool, nearly colourless sheet and ink, with a printed green ruling and a singl
 
 ### Data palette
 - **Table fills** (`table-unseated`, `table-1` to `table-6`): grey for unseated, then ochre, blue, green, plum, rust, slate. Fills on dark tables carry a white numeral, the two light fills carry an ink numeral. Every node also shows its table number, so colour is never the only signal. Indices beyond six cycle through `table-1` to `table-6`.
-- **Experiment series** cycle in this order: blue (`table-2`), red (`signal`), plum (`table-4`), ochre, ink, slate (`table-6`). Measured series are 2px solid lines with 3.25 radius dots; fits are 1.25px dashed (5 4) in the same colour; runs that hit the step limit are drawn as hollow sheet-filled dots.
+- **Experiment series** cycle in this order: blue (`table-2`), red (`signal`), plum (`table-4`), ochre (`ochre`), ink (`ink`), slate (`table-6`). Measured series are 2px solid lines with 3.25 radius dots; fits are 1.25px dashed (5 4) in the same colour and stop at the largest size they were fitted on; a size whose median hit the step limit is drawn as a hollow sheet-filled dot.
+- **Utility colours** (`field` white for inputs and numerals on dark fills, `feud` pale grey for feud lines, `ink-hover` for the primary button hover, `selection` for text selection, `veil` for the solving overlay, `scrollbar`): all defined in `:root` next to the palette.
+- **Tokens only.** Every colour is a CSS custom property defined once in the `:root` block of `src/index.css`. Components and the rest of the stylesheet use `var(--…)` (in SVG through `style`, since `var()` is not reliable in presentation attributes). `src/ui/designTokens.test.ts` fails on any colour literal in `src/ui`, `App.tsx`, or in CSS outside `:root`.
 
 ### Named Rules
 **The Ruling Ink Rule.** Green is printed ink: it marks measurement (gauge, grid), structure (section heads) and correctness (found, polynomial, focus). It never fills a button or a surface.

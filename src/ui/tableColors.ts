@@ -1,20 +1,16 @@
 /**
- * Fill colour per table, index 0 = unseated. Chosen to stay apart from the green ruling ink and
- * the red clash signal, and to read for colour-blind visitors (each node also shows its number).
+ * Fill colour per table, as design variables from src/index.css (see DESIGN.md).
+ * Index 0 = unseated. They stay apart from the green ruling ink and the red clash signal,
+ * and every node also shows its number, so colour is never the only signal.
  */
-export const TABLE_COLORS = ['#dcded9', '#e3a33a', '#2b5fb4', '#2f8f6a', '#8a4f9e', '#b5652b', '#4f6d7a']
-
-/** Numeral colour that keeps contrast on each fill. */
-const TABLE_TEXT = ['#16181b', '#16181b', '#ffffff', '#ffffff', '#ffffff', '#ffffff', '#ffffff']
-
-function index(table: number): number {
-  return table < TABLE_COLORS.length ? table : (table % (TABLE_COLORS.length - 1)) + 1
-}
+const TABLE_FILLS = 6
 
 export function tableColor(table: number): string {
-  return TABLE_COLORS[index(table)]
+  if (table <= 0) return 'var(--table-unseated)'
+  return `var(--table-${((table - 1) % TABLE_FILLS) + 1})`
 }
 
+/** Numeral colour that keeps contrast on each fill: ink on the light fills, white on the dark ones. */
 export function tableTextColor(table: number): string {
-  return TABLE_TEXT[index(table)]
+  return table === 0 || (table - 1) % TABLE_FILLS === 0 ? 'var(--ink)' : 'var(--field)'
 }

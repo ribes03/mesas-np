@@ -69,5 +69,5 @@ Not verified: opening the app from the Windows browser over WSL2, a real private
 
 Known issues:
 - In the development build (`npm run dev`) playback at max speed can block the main thread for 100–450 ms; the production build stays under ~35 ms.
-- Some colours are hard-coded in components instead of using CSS tokens (listed in DESIGN.md).
+- (fixed) Colours are CSS tokens; src/ui/designTokens.test.ts guards against literals.
 - Hall labels can touch each other at the top of the circle for n close to 60.

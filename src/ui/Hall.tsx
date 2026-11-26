@@ -85,14 +85,14 @@ function HallView({ wedding, plan, activeGuest = null, conflict = null, onGuestC
                 aria-label={label}
               >
                 {activeGuest === i && <circle cx={x} cy={y} r={nodeRadius + 5} className="guest__ring" />}
-                <circle cx={x} cy={y} r={nodeRadius} fill={tableColor(table)} className="guest__node" />
+                <circle cx={x} cy={y} r={nodeRadius} style={{ fill: tableColor(table) }} className="guest__node" />
                 {table !== 0 && nodeRadius >= 7 && (
                   <text
                     x={x}
                     y={y}
                     className="guest__table"
                     fontSize={nodeRadius * 0.95}
-                    fill={tableTextColor(table)}
+                    style={{ fill: tableTextColor(table) }}
                   >
                     {table}
                   </text>

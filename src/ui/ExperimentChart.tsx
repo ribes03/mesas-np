@@ -125,7 +125,7 @@ export function ExperimentChart({ series, xMin, xMax, scale }: ExperimentChartPr
             <polyline
               key={`fit-${s.label}`}
               fill="none"
-              stroke={s.color}
+              style={{ stroke: s.color }}
               strokeWidth={1.25}
               strokeDasharray="5 4"
               points={fitSamples(xMin, s.fit.maxN)
@@ -140,7 +140,7 @@ export function ExperimentChart({ series, xMin, xMax, scale }: ExperimentChartPr
         <g key={s.label}>
           <polyline
             fill="none"
-            stroke={s.color}
+            style={{ stroke: s.color }}
             strokeWidth={2}
             strokeLinejoin="round"
             points={s.points.map((p) => `${x(p.x)},${y(p.y)}`).join(' ')}
@@ -151,8 +151,7 @@ export function ExperimentChart({ series, xMin, xMax, scale }: ExperimentChartPr
               cx={x(p.x)}
               cy={y(p.y)}
               r={p.capped ? 4.5 : 3.25}
-              fill={p.capped ? 'var(--sheet)' : s.color}
-              stroke={s.color}
+              style={{ fill: p.capped ? 'var(--sheet)' : s.color, stroke: s.color }}
               strokeWidth={1.5}
             >
               <title>

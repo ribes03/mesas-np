@@ -265,7 +265,7 @@
       "refersTo": "button-primary",
       "description": "Ink-filled action for the main command of a group (play, copy link, run).",
       "html": "<button class=\"ds-btn-primary\">Run experiment</button>",
-      "css": ".ds-btn-primary{font-family:'STIX Two Text','STIX Two',Cambria,'Times New Roman',serif;font-variant-numeric:lining-nums tabular-nums;font-size:16.5px;min-width:6rem;color:var(--sheet,#fbfbf9);background:var(--ink,#16181b);border:1px solid var(--ink,#16181b);border-radius:0;padding:0.3rem 0.8rem;cursor:pointer;transition:background-color 120ms ease-out}.ds-btn-primary:hover{background:#2c3036}.ds-btn-primary:focus-visible{outline:2px solid var(--ruling,#1f7a5a);outline-offset:2px}"
+      "css": ".ds-btn-primary{font-family:'STIX Two Text','STIX Two',Cambria,'Times New Roman',serif;font-variant-numeric:lining-nums tabular-nums;font-size:16.5px;min-width:6rem;color:var(--sheet,#fbfbf9);background:var(--ink,#16181b);border:1px solid var(--ink,#16181b);border-radius:0;padding:0.3rem 0.8rem;cursor:pointer;transition:background-color 120ms ease-out}.ds-btn-primary:hover{background:var(--ink-hover,#2c3036)}.ds-btn-primary:focus-visible{outline:2px solid var(--ruling,#1f7a5a);outline-offset:2px}"
     },
     {
       "name": "Segmented Buttons",
