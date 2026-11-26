@@ -122,6 +122,19 @@ interface Algorithm {
 }
 ```
 
+Además, todo algoritmo declara su coste (campo obligatorio, también en `TEMPLATE.ts`):
+
+```ts
+complexity: {
+  notation: string;            // p. ej. "O(n + m)", "O(k^n)"
+  kind: 'polynomial' | 'exponential';
+  explanationKey: string;      // clave de traducción de una frase llana: por qué esta cota
+  evaluate(n: number, m: number, k: number): bigint; // la cota para esta instancia
+}
+```
+
+Para un método experimental sin cota demostrada: notación `"unknown"`, tipo `'exponential'`, la explicación lo dice y la interfaz muestra "no proven bound".
+
 Añadir un método nuevo consiste en crear un archivo en `algorithms/` y una línea en `registry.ts`. El selector, la animación, los contadores y el Experimento lo recogen sin más cambios.
 
 El veredicto de cualquier algoritmo se valida siempre con `verify.ts`, que es independiente: si un algoritmo dice que hay reparto y el reparto no pasa la comprobación, la interfaz muestra un error visible. Así un método nuevo no puede dar un resultado falso sin que se note.
@@ -163,6 +176,31 @@ Para cualquier k. Recorre los invitados en orden; a cada uno le prueba las mesas
   - **hard**: grado medio 4,7. Cerca de este valor los grafos aleatorios pasan de ser casi siempre 3-coloreables a casi nunca, y es donde el retroceso más sufre.
   - **impossible**: grado medio 7.
 - Nombres: lista fija de 30 nombres cortos en orden alfabético (Ana, Ben, Carla, Dan…); a partir del final de la lista, "Guest 31", etc.
+
+## Coste en notación O grande
+
+En todo el documento, n = invitados, m = enfados, k = mesas. Una pequeña leyenda con estas tres definiciones está siempre visible en la página.
+
+### Valores de referencia
+
+- Comprobar un reparto: O(m), polinómico.
+- Propagación, 2 mesas: O(n + m), polinómico.
+- Retroceso, k mesas: O(k^n) en el peor caso, exponencial.
+- Probar todos los repartos: k^n repartos, exponencial.
+
+### Dónde aparece
+
+- **Selector de método**: cada método muestra su notación, una etiqueta "polynomial" o "exponential" y la frase de explicación.
+- **Contadores**: junto al número de pasos en vivo, la cota evaluada para la boda actual con la aritmética visible. Ejemplos:
+  - `Steps: 87 · bound O(n + m) = 40 + 94 = 134`
+  - `Steps: 1,204,551 · worst case O(k^n) = 3^40 ≈ 1.2 × 10^19`
+
+  Para cotas polinómicas, una barra fina con los pasos usados frente a la cota. Para cotas exponenciales, solo los dos números.
+- **Modo manual**: tras cada comprobación, "Checked 94 feuds · O(m)".
+- **Deslizador de invitados**: al cambiar n, cómo cambia cada cota, p. ej. "n 40 → 41: O(n + m) grows by a few steps; O(3^n) triples".
+- **Gráfica del Experimento**: cada serie lleva su notación en la leyenda. Se muestra el crecimiento medido: un ajuste lineal "≈ a·n" para la serie de 2 mesas y un ajuste exponencial en escala logarítmica "≈ c · b^n" para la de 3 mesas, con b a dos decimales. La página indica que se miden sobre bodas difíciles aleatorias y que la O grande es una cota superior del peor caso, así que los recuentos medidos suelen quedar muy por debajo.
+- **Nota desplegable** "What does O(…) mean?", de tres o cuatro frases: la notación describe cómo crece el número de pasos al crecer la boda, ignorando factores constantes, y la separación polinómico/exponencial es el objeto de la demo.
+- No añadir O grande donde no aporta: botones, importar/exportar, barra de tiempo.
 
 ## Pantalla
 
@@ -253,6 +291,7 @@ Incluir en el README y en un texto breve de la propia página: que un algoritmo 
 10. `npm run preview` sirve `dist/` correctamente, también copiando `dist/` a una subcarpeta.
 11. Añadir un algoritmo siguiendo `TEMPLATE.ts` lo hace aparecer en el selector y en el Experimento sin tocar `ui/`.
 12. No queda español en el repositorio fuera de `SPEC.md`: ni en identificadores, ni en nombres de archivo, ni en textos de pantalla, ni en comentarios.
+13. Todo método muestra su notación y su tipo; los contadores muestran la cota evaluada para la boda actual; el Experimento muestra el crecimiento ajustado de ambas series. Hay tests de `complexity.evaluate` en los algoritmos incluidos y de los dos ajustes.
 
 ## Entorno: WSL2
 

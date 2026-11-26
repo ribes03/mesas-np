@@ -6,6 +6,12 @@ export interface AlgorithmOption {
   description: string
   supported: boolean
   usesHeuristic: boolean
+  /** Big-O notation, e.g. "O(n + m)", or the "no proven bound" text. */
+  notation: string
+  kind: 'polynomial' | 'exponential'
+  kindLabel: string
+  /** One sentence: why this bound. */
+  explanation: string
 }
 
 export interface WeddingSettings {
@@ -23,6 +29,8 @@ interface ControlsProps {
   /** Set when the wedding was imported; generator settings are then inactive. */
   importedLabel: string | null
   minGuests: number
+  /** How the bounds change after the guest count changed, if it just did. */
+  guestsNote: string | null
   maxStepLimit: number
   maxGuests: number
   tableChoices: number[]
@@ -73,6 +81,11 @@ export function Controls(props: ControlsProps) {
             disabled={busy}
             onChange={(e) => onChange({ n: Number(e.target.value) })}
           />
+          {props.guestsNote && (
+            <span className="growth-note" role="status">
+              {props.guestsNote}
+            </span>
+          )}
         </label>
         <div className="field">
           <span>Tables</span>
@@ -141,13 +154,22 @@ export function Controls(props: ControlsProps) {
           >
             {algorithms.map((a) => (
               <option key={a.id} value={a.id} disabled={!a.supported}>
-                {a.name}
+                {a.name} · {a.notation}
                 {a.supported ? '' : ` (not for ${settings.k} tables)`}
               </option>
             ))}
           </select>
         </label>
-        {current && <p className="note">{current.description}</p>}
+        {current && (
+          <div className="method-info">
+            <p className="complexity">
+              <code>{current.notation}</code>
+              <span className={`badge badge--${current.kind}`}>{current.kindLabel}</span>
+            </p>
+            <p className="note">{current.explanation}</p>
+            <p className="note">{current.description}</p>
+          </div>
+        )}
         <label className="check">
           <input
             type="checkbox"

@@ -6,7 +6,8 @@
  *   2. Add one line to the `ALGORITHMS` list in `src/algorithms/registry.ts`:
  *        import { greedy } from './myMethod'
  *        export const ALGORITHMS: Algorithm[] = [twoTables, backtracking, greedy]
- *   3. Run `npm test`: the registry tests check that every plan your method reports as
+ *   3. Fill in `complexity` (mandatory) and add the text keys it uses to src/i18n/en.ts.
+ *   4. Run `npm test`: the registry tests check that every plan your method reports as
  *      found really passes `verify`.
  *
  * That's all: the method selector, the animation, the counters and the Experiment pick it up
@@ -56,5 +57,14 @@ export const greedy: Algorithm = {
   name: 'Greedy (template)',
   description: 'Each guest takes the lowest free table and never moves. Fast but may give up.',
   supports: (k) => k >= 1,
+  // Mandatory: the cost in Big-O (n = guests, m = feuds, k = tables). `explanationKey` is a
+  // key in src/i18n/en.ts holding one plain sentence saying why. A method with no proven
+  // bound uses notation 'unknown' and kind 'exponential', and says so in its explanation.
+  complexity: {
+    notation: 'O(n + m)',
+    kind: 'polynomial',
+    explanationKey: 'complexity.greedy',
+    evaluate: (n, m) => BigInt(n) + BigInt(m),
+  },
   run: (wedding, k, options) => greedyRun(wedding, k, options),
 }

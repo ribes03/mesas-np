@@ -9,12 +9,18 @@ import {
   type ExperimentRow,
   type ExperimentSeries,
 } from '../experiment/runExperiment'
+import { exponentialFit, linearFit } from '../experiment/fit'
+import { t } from '../i18n'
 import { downloadText } from './download'
 import { ExperimentChart, type ChartSeries } from './ExperimentChart'
 
 export interface SeriesOption extends ExperimentSeries {
   label: string
   defaultOn: boolean
+  /** Big-O notation shown in the legend. */
+  notation: string
+  /** Polynomial series get a linear fit, exponential ones an exponential fit. */
+  kind: 'polynomial' | 'exponential'
 }
 
 interface ExperimentProps {
@@ -27,6 +33,11 @@ interface ExperimentProps {
 const SERIES_COLORS = ['#2f5bd3', '#c62828', '#1a7f4b', '#8e44ad', '#b35c00', '#00838f']
 
 type Status = 'idle' | 'running' | 'finished' | 'cancelled' | 'failed'
+
+/** 3 significant digits, switching to scientific notation for tiny or huge values. */
+function formatCoefficient(c: number): string {
+  return c >= 0.01 && c < 1e6 ? String(+c.toPrecision(3)) : c.toExponential(2)
+}
 
 const keyOf = (s: ExperimentSeries) => `${s.algorithmId}@${s.k}`
 
@@ -98,11 +109,30 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
   const chartSeries: ChartSeries[] = useMemo(() => {
     if (!config) return []
     const points = medians(rows, config.series.length)
-    return config.series.map((s, i) => ({
-      label: seriesOptions.find((o) => keyOf(o) === keyOf(s))?.label ?? keyOf(s),
-      color: SERIES_COLORS[i % SERIES_COLORS.length],
-      points: points[i].map((p) => ({ x: p.n, y: p.median, limited: p.limited })),
-    }))
+    return config.series.map((s, i) => {
+      const option = seriesOptions.find((o) => keyOf(o) === keyOf(s))
+      // Medians capped by the step limit are lower bounds, so they are left out of the fit.
+      const fitPoints = points[i].filter((p) => p.limited * 2 < p.runs).map((p) => ({ x: p.n, y: p.median }))
+      let fit: ChartSeries['fit'] = null
+      if (fitPoints.length >= 2 && option?.kind === 'polynomial') {
+        const a = linearFit(fitPoints)
+        if (Number.isFinite(a)) fit = { text: t('experiment.fitLinear', { a: a.toFixed(2) }), at: (x) => a * x }
+      } else if (fitPoints.length >= 2 && option?.kind === 'exponential') {
+        const { c, b } = exponentialFit(fitPoints)
+        if (Number.isFinite(b)) {
+          fit = {
+            text: t('experiment.fitExponential', { c: formatCoefficient(c), b: b.toFixed(2) }),
+            at: (x) => c * b ** x,
+          }
+        }
+      }
+      return {
+        label: `${option?.label ?? keyOf(s)} · ${option?.notation ?? ''}`,
+        color: SERIES_COLORS[i % SERIES_COLORS.length],
+        points: points[i].map((p) => ({ x: p.n, y: p.median, limited: p.limited })),
+        fit,
+      }
+    })
   }, [rows, config, seriesOptions])
 
   const running = status === 'running'
@@ -267,6 +297,21 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
             <ExperimentChart series={chartSeries} xMin={MIN_EXPERIMENT_N} xMax={config.maxN} scale={scale} />
           ) : (
             <p className="chart-placeholder">Run the experiment to draw the chart.</p>
+          )}
+          {chartSeries.some((s) => s.fit) && (
+            <>
+              <ul className="fits">
+                {chartSeries.map(
+                  (s) =>
+                    s.fit && (
+                      <li key={s.label} style={{ color: s.color }}>
+                        {s.label}: {s.fit.text}
+                      </li>
+                    ),
+                )}
+              </ul>
+              <p className="note">{t('experiment.fitNote')}</p>
+            </>
           )}
           {anyLimited && (
             <p className="note">

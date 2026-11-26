@@ -1,4 +1,12 @@
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
+import {
+  boundGrowth,
+  BRUTE_FORCE_COMPLEXITY,
+  isProven,
+  substitute,
+  VERIFY_COMPLEXITY,
+} from './algorithms/complexity'
+import type { Complexity } from './algorithms/events'
 import { ALGORITHMS, defaultAlgorithmFor, findAlgorithm } from './algorithms/registry'
 import { isComplete, isValidSeatingPlan, verify } from './algorithms/verify'
 import { generateByDifficulty } from './model/generator'
@@ -22,7 +30,8 @@ import {
 } from './model/urlState'
 import { Player } from './player/player'
 import { Controls, type AlgorithmOption, type WeddingSettings } from './ui/Controls'
-import { Counters } from './ui/Counters'
+import { t } from './i18n'
+import { Counters, type BoundDisplay } from './ui/Counters'
 import { defaultSeries } from './experiment/runExperiment'
 import { downloadText } from './ui/download'
 import { Experiment, type SeriesOption } from './ui/Experiment'
@@ -44,6 +53,48 @@ function resolveAlgorithm(id: string, k: number) {
   return algorithm && algorithm.supports(k) ? algorithm : defaultAlgorithmFor(k)
 }
 
+/** The bound of a method for this wedding, with the arithmetic spelled out. */
+function describeBound(c: Complexity, n: number, m: number, k: number, steps: number): BoundDisplay {
+  const proven = isProven(c)
+  const value = proven ? c.evaluate(n, m, k) : 0n
+  return {
+    label: t(c.kind === 'polynomial' ? 'counters.bound' : 'counters.worstCase'),
+    notation: proven ? c.notation : t('bigO.noProvenBound'),
+    expression: proven ? substitute(c.notation, { n, m, k }) : null,
+    valueText: formatBigCount(value),
+    approximate: value.toString().length > 12,
+    ratio: proven && c.kind === 'polynomial' && value > 0n ? steps / Number(value) : null,
+    barLabel: t('counters.boundBar'),
+  }
+}
+
+/** "n 40 → 41: O(n + m) grows by 3 steps; O(3^n) triples", for every distinct bound. */
+function describeGrowth(from: { n: number; m: number }, to: { n: number; m: number }, k: number): string {
+  const seen = new Set<string>()
+  const parts: string[] = []
+  for (const c of ALGORITHMS.map((a) => a.complexity).filter(isProven)) {
+    if (seen.has(c.notation)) continue
+    seen.add(c.notation)
+    const g = boundGrowth(c, from, to, k)
+    const notation = c.kind === 'exponential' ? substitute(c.notation, { k }, true) : c.notation
+    const fmt = (x: bigint) => x.toLocaleString('en-US')
+    if (c.kind === 'polynomial') {
+      const key = g.delta >= 0n ? 'growth.grows' : 'growth.shrinks'
+      parts.push(t(key, { notation, delta: fmt(g.delta < 0n ? -g.delta : g.delta) }))
+    } else if (g.factor !== null && g.factor > 0n) {
+      const key = g.factor <= 4n ? `growth.times${g.factor}` : 'growth.timesN'
+      parts.push(t(key, { notation, factor: fmt(g.factor) }))
+    } else if (g.factor !== null) {
+      const factor = -g.factor
+      const key = factor <= 4n ? `growth.divided${factor}` : 'growth.dividedN'
+      parts.push(t(key, { notation, factor: fmt(factor) }))
+    } else {
+      parts.push(t('growth.changes', { notation, before: formatBigCount(g.before), after: formatBigCount(g.after) }))
+    }
+  }
+  return `${t('growth.change', { from: from.n, to: to.n })} ${parts.join('; ')}`
+}
+
 interface Session {
   player: Player
   elapsedMs: number
@@ -57,6 +108,8 @@ const SERIES_OPTIONS: SeriesOption[] = ALGORITHMS.flatMap((a) =>
     algorithmId: a.id,
     k,
     label: `${a.name}, ${k} tables`,
+    notation: isProven(a.complexity) ? a.complexity.notation : t('bigO.noProvenBound'),
+    kind: a.complexity.kind,
     defaultOn: defaults.some((d) => d.algorithmId === a.id && d.k === k),
   })),
 )
@@ -77,6 +130,7 @@ export default function App() {
     initialUrl.warnings.length ? { text: initialUrl.warnings.join(' '), kind: 'error' } : null,
   )
   const [runId, setRunId] = useState(0)
+  const [growthFrom, setGrowthFrom] = useState<{ n: number; m: number } | null>(null)
   const [modeState, setModeState] = useState<{ session: Session | null; mode: Mode }>({ session: null, mode: 'idle' })
   const [speed, setSpeed] = useState(DEFAULT_SPEED)
   const [manualMode, setManualMode] = useState(false)
@@ -211,14 +265,20 @@ export default function App() {
     }
   }
 
-  const changeSettings = useCallback((patch: Partial<WeddingSettings>) => {
+  const changeSettings = (patch: Partial<WeddingSettings>) => {
     if ('n' in patch || 'difficulty' in patch || 'seed' in patch) setImported(null)
+    // Remember the wedding before a guest-count change, to show how the bounds grow.
+    if (patch.n !== undefined && patch.n !== wedding.guests.length) {
+      setGrowthFrom({ n: wedding.guests.length, m: wedding.feuds.length })
+    } else if (Object.keys(patch).some((key) => key !== 'n')) {
+      setGrowthFrom(null)
+    }
     setSettings((s) => {
       const next = { ...s, ...patch }
       next.algorithm = resolveAlgorithm(next.algorithm, next.k).id
       return next
     })
-  }, [])
+  }
 
   const seek = useCallback(
     (position: number) => {
@@ -261,7 +321,15 @@ export default function App() {
     description: a.description,
     supported: a.supports(k),
     usesHeuristic: a.usesHeuristic ?? false,
+    notation: isProven(a.complexity) ? a.complexity.notation : t('bigO.noProvenBound'),
+    kind: a.complexity.kind,
+    kindLabel: t(a.complexity.kind === 'polynomial' ? 'bigO.polynomial' : 'bigO.exponential'),
+    explanation: t(a.complexity.explanationKey),
   }))
+  const guests = wedding.guests.length
+  const feuds = wedding.feuds.length
+  const guestsNote =
+    growthFrom && !imported && growthFrom.n !== guests ? describeGrowth(growthFrom, { n: guests, m: feuds }, k) : null
 
   const lastEvent = player.lastEvent()
   const activeGuest = manualMode ? null : lastEvent && 'guest' in lastEvent ? lastEvent.guest : null
@@ -279,11 +347,23 @@ export default function App() {
         </p>
       </header>
 
+      <div className="legend-bar">
+        <span>{t('bigO.legend')}</span>
+        <details>
+          <summary>{t('bigO.whatTitle')}</summary>
+          <p>{t('bigO.whatBody1')}</p>
+          <p>{t('bigO.whatBody2')}</p>
+          <p>{t('bigO.whatBody3')}</p>
+          <p>{t('bigO.whatBody4')}</p>
+        </details>
+      </div>
+
       <main className="layout">
         <Controls
           settings={{ ...settings, algorithm: algorithm.id }}
           importedLabel={imported?.label ?? null}
           minGuests={MIN_GUESTS}
+          guestsNote={guestsNote}
           maxStepLimit={MAX_STEP_LIMIT}
           maxGuests={MAX_GUESTS}
           tableChoices={TABLE_CHOICES}
@@ -349,7 +429,12 @@ export default function App() {
               <p>
                 Seated {manualPlan.filter((t) => t !== UNSEATED).length} / {wedding.guests.length} · Conflicts:{' '}
                 <strong className={manualConflicts.length ? 'warn' : ''}>{manualConflicts.length}</strong>{' '}
-                · Last check took {formatDuration(manual.checkMs)}
+                {manual.plan.length > 0 && (
+                  <>
+                    · {t('manual.checked', { count: feuds.toLocaleString('en-US'), notation: VERIFY_COMPLEXITY.notation })}{' '}
+                    ({formatDuration(manual.checkMs)})
+                  </>
+                )}
               </p>
               <p role="status" className={isValidSeatingPlan(wedding, manualPlan, k) ? 'result result--found' : 'note'}>
                 {isValidSeatingPlan(wedding, manualPlan, k)
@@ -384,6 +469,11 @@ export default function App() {
           result={player.result}
           k={k}
           searchSpace={searchSpace}
+          everyPlanText={t('counters.everyPlan', {
+            notation: BRUTE_FORCE_COMPLEXITY.notation,
+            kind: t('bigO.exponential'),
+          })}
+          bound={describeBound(algorithm.complexity, guests, feuds, k, player.position)}
           error={error}
         />
       </main>

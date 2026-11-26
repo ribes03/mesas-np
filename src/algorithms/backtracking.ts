@@ -108,5 +108,11 @@ export const backtracking: Algorithm = {
     'Tries every table for each guest and undoes the previous choice when stuck. Works for any number of tables, but can take exponential time.',
   supports: (k) => k >= 1,
   usesHeuristic: true,
+  complexity: {
+    notation: 'O(k^n)',
+    kind: 'exponential',
+    explanationKey: 'complexity.backtracking',
+    evaluate: (n, _m, k) => BigInt(k) ** BigInt(n),
+  },
   run: (wedding, k, options) => backtrackingRun(wedding, k, options),
 }

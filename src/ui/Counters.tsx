@@ -2,6 +2,19 @@ import { formatDuration } from './formatDuration'
 
 export type ResultLabel = 'found' | 'none' | 'limit' | null
 
+export interface BoundDisplay {
+  /** "bound" or "worst case". */
+  label: string
+  notation: string
+  /** The expression with this wedding's numbers, e.g. "40 + 94" or "3^40"; null if unproven. */
+  expression: string | null
+  valueText: string
+  approximate: boolean
+  /** steps / bound for polynomial bounds (drawn as a bar); null for exponential ones. */
+  ratio: number | null
+  barLabel: string
+}
+
 interface CountersProps {
   guests: number
   seated: number
@@ -12,6 +25,8 @@ interface CountersProps {
   result: ResultLabel
   k: number
   searchSpace: string
+  everyPlanText: string
+  bound: BoundDisplay | null
   /** Shown in red when an algorithm's answer fails the independent check. */
   error: string | null
 }
@@ -51,6 +66,7 @@ export function Counters(props: CountersProps) {
           <dd>{formatDuration(props.elapsedMs)}</dd>
         </div>
       </dl>
+      {props.bound && <Bound bound={props.bound} />}
       <p className={`result result--${props.result ?? 'pending'}`} role="status">
         {props.result ? RESULT_TEXT[props.result] : 'No result yet'}
       </p>
@@ -65,7 +81,36 @@ export function Counters(props: CountersProps) {
           {props.k}
           <sup>{props.guests}</sup> = {props.searchSpace}
         </strong>
+        <span className="note">{props.everyPlanText}</span>
       </div>
     </aside>
+  )
+}
+
+function Bound({ bound }: { bound: BoundDisplay }) {
+  return (
+    <div className="bound">
+      <span>
+        {bound.label} <code>{bound.notation}</code>
+        {bound.expression !== null && (
+          <>
+            {bound.expression !== bound.valueText && <> = {bound.expression}</>} {bound.approximate ? '≈' : '='}{' '}
+            {bound.valueText}
+          </>
+        )}
+      </span>
+      {bound.ratio !== null && (
+        <div
+          className="bound__bar"
+          role="meter"
+          aria-label={bound.barLabel}
+          aria-valuemin={0}
+          aria-valuemax={1}
+          aria-valuenow={Math.min(1, bound.ratio)}
+        >
+          <div style={{ width: `${Math.min(100, bound.ratio * 100)}%` }} />
+        </div>
+      )}
+    </div>
   )
 }

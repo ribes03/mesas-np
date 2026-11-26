@@ -45,5 +45,11 @@ export const twoTables: Algorithm = {
   description:
     'Seats a guest at table 1, pushes their enemies to table 2, their enemies to table 1, and so on. Never undoes anything: polynomial time.',
   supports: (k) => k === 2,
+  complexity: {
+    notation: 'O(n + m)',
+    kind: 'polynomial',
+    explanationKey: 'complexity.propagation',
+    evaluate: (n, m) => BigInt(n) + BigInt(m),
+  },
   run: (wedding, k) => twoTablesRun(wedding, k),
 }

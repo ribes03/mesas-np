@@ -19,6 +19,20 @@ export interface RunOptions {
 
 export const DEFAULT_STEP_LIMIT = 5_000_000
 
+/**
+ * Cost of a method in Big-O notation, with n = guests, m = feuds, k = tables.
+ * For a method with no proven bound use notation "unknown" and kind 'exponential'.
+ */
+export interface Complexity {
+  /** E.g. "O(n + m)" or "O(k^n)". Written with the letters n, m and k; never translated. */
+  notation: string
+  kind: 'polynomial' | 'exponential'
+  /** Translation key of one plain sentence saying why this bound holds. */
+  explanationKey: string
+  /** The bound evaluated for one wedding. */
+  evaluate(n: number, m: number, k: number): bigint
+}
+
 /** Contract every pluggable algorithm satisfies. Register new ones in `registry.ts`. */
 export interface Algorithm {
   /** Stable identifier; used in the URL and in exported files. */
@@ -30,5 +44,6 @@ export interface Algorithm {
   supports(k: number): boolean
   /** Whether the "Heuristic" option changes anything for this algorithm. */
   usesHeuristic?: boolean
+  complexity: Complexity
   run(wedding: Wedding, k: number, options?: RunOptions): Generator<SolverEvent>
 }

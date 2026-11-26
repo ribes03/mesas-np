@@ -552,3 +552,109 @@ h2.subhead {
   border: 1px dashed var(--line);
   border-radius: 7px;
 }
+
+code {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.92em;
+  background: #f1f0ec;
+  border-radius: 4px;
+  padding: 0.05rem 0.3rem;
+}
+
+.method-info .complexity {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.4rem 0 0.2rem;
+}
+
+.badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-radius: 999px;
+  padding: 0.12rem 0.5rem;
+}
+
+.badge--polynomial {
+  background: #e6f4ec;
+  color: var(--good);
+}
+
+.badge--exponential {
+  background: #fdecea;
+  color: var(--bad);
+}
+
+.growth-note {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.bound {
+  margin-top: 0.5rem;
+  font-size: 0.86rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.bound__bar {
+  margin-top: 0.3rem;
+  height: 4px;
+  border-radius: 2px;
+  background: #ecebe7;
+  overflow: hidden;
+}
+
+.bound__bar > div {
+  height: 100%;
+  background: var(--good);
+}
+
+.legend-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin: 0 -1.25rem 1rem;
+  padding: 0.45rem 1.25rem;
+  background: rgb(246 245 242 / 0.94);
+  border-bottom: 1px solid var(--line);
+  font-size: 0.88rem;
+}
+
+.legend-bar details {
+  max-width: 70ch;
+}
+
+.legend-bar summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+
+.legend-bar details[open] {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 0.5rem 0.8rem;
+}
+
+.legend-bar details p {
+  margin: 0.4rem 0;
+}
+
+.fits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.2rem;
+  margin: 0.4rem 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}

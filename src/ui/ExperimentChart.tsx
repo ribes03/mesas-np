@@ -2,6 +2,8 @@ export interface ChartSeries {
   label: string
   color: string
   points: { x: number; y: number; limited: number }[]
+  /** Fitted growth curve, drawn dashed. */
+  fit: { text: string; at: (x: number) => number } | null
 }
 
 interface ExperimentChartProps {
@@ -20,6 +22,11 @@ function niceStep(range: number, targetTicks: number): number {
   const power = 10 ** Math.floor(Math.log10(raw))
   const fraction = raw / power
   return (fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10) * power
+}
+
+function fitSamples(from: number, to: number): number[] {
+  const steps = 60
+  return Array.from({ length: steps + 1 }, (_, i) => from + ((to - from) * i) / steps)
 }
 
 function formatTick(value: number): string {
@@ -81,6 +88,24 @@ export function ExperimentChart({ series, xMin, xMax, scale }: ExperimentChartPr
       >
         Median steps{scale === 'log' ? ' (log scale)' : ''}
       </text>
+      {series.map(
+        (s) =>
+          s.fit && (
+            <polyline
+              key={`fit-${s.label}`}
+              fill="none"
+              stroke={s.color}
+              strokeWidth={1.5}
+              strokeDasharray="5 4"
+              opacity={0.75}
+              points={fitSamples(xMin, xMax)
+                .map((v) => [v, s.fit!.at(v)] as const)
+                .filter(([, w]) => Number.isFinite(w) && w <= maxY * 1.05)
+                .map(([v, w]) => `${x(v)},${y(Math.max(scale === 'log' ? 1 : 0, w))}`)
+                .join(' ')}
+            />
+          ),
+      )}
       {series.map((s) => (
         <g key={s.label}>
           <polyline

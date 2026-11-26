@@ -20,10 +20,12 @@ const CENTER = SIZE / 2
 /** The wedding as a graph: guests on a circle, feuds as lines, fill colour = table. */
 function HallView({ wedding, plan, activeGuest = null, conflict = null, onGuestClick, overlay }: HallProps) {
   const n = wedding.guests.length
-  const ringRadius = CENTER - 70
-  const nodeRadius = Math.max(4, Math.min(22, ((Math.PI * ringRadius) / Math.max(n, 1)) * 0.75))
   const showNames = n <= 80
-  const fontSize = Math.max(8, Math.min(13, nodeRadius * 0.9))
+  // Leave room outside the ring for the longest name.
+  const longestName = showNames ? Math.max(0, ...wedding.guests.map((g) => g.name.length)) : 0
+  const fontSize = n <= 24 ? 13 : n <= 40 ? 11 : 9
+  const ringRadius = CENTER - 34 - longestName * fontSize * 0.6
+  const nodeRadius = Math.max(4, Math.min(22, ((Math.PI * ringRadius) / Math.max(n, 1)) * 0.75))
 
   const positions = wedding.guests.map((_, i) => {
     const angle = (2 * Math.PI * i) / Math.max(n, 1) - Math.PI / 2
