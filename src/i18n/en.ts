@@ -200,6 +200,7 @@ export const en = {
   'experiment.samples': 'Weddings per size',
   'experiment.firstSeed': 'First seed',
   'experiment.stepLimit': 'Step limit per run',
+  'experiment.structure': 'Wedding structure',
   'experiment.methods': 'Methods',
   'experiment.seriesLabel': '{name}, {k} tables',
   'experiment.heuristic': 'Use the heuristic where supported',

@@ -199,6 +199,7 @@ export const es: Messages = {
   'experiment.samples': 'Bodas por tamaño',
   'experiment.firstSeed': 'Primera semilla',
   'experiment.stepLimit': 'Límite de pasos por ejecución',
+  'experiment.structure': 'Estructura de las bodas',
   'experiment.methods': 'Métodos',
   'experiment.seriesLabel': '{name}, {k} mesas',
   'experiment.heuristic': 'Usar la heurística donde se pueda',

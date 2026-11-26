@@ -1,6 +1,6 @@
 import { DEFAULT_STEP_LIMIT, type Algorithm, type SolverResult } from '../algorithms/events'
 import { runToEnd } from '../algorithms/runner'
-import { DIFFICULTY_DEGREE, generateWedding } from '../model/generator'
+import { DIFFICULTY_DEGREE, generateWedding, type Structure } from '../model/generator'
 
 /** One curve of the chart: an algorithm run with a fixed number of tables. */
 export interface ExperimentSeries {
@@ -15,6 +15,8 @@ export interface ExperimentConfig {
   samples: number
   baseSeed: number
   averageDegree: number
+  /** How the weddings' feuds are laid out (default random, the original generator). */
+  structure: Structure
   heuristic: boolean
   stepLimit: number
   series: ExperimentSeries[]
@@ -29,6 +31,8 @@ export interface ExperimentRow {
   undos: number
   ms: number
   result: SolverResult
+  /** `split` events (divide and conquer only). */
+  splits: number
 }
 
 export const DEFAULT_EXPERIMENT: Omit<ExperimentConfig, 'series'> = {
@@ -36,6 +40,7 @@ export const DEFAULT_EXPERIMENT: Omit<ExperimentConfig, 'series'> = {
   samples: 10,
   baseSeed: 1,
   averageDegree: DIFFICULTY_DEGREE.hard,
+  structure: 'random',
   heuristic: false,
   stepLimit: DEFAULT_STEP_LIMIT,
 }
@@ -82,13 +87,22 @@ export function* runExperiment(
   for (const n of experimentSizes(config.maxN)) {
     for (let i = 0; i < config.samples; i++) {
       const seed = config.baseSeed + i
-      const wedding = generateWedding({ n, averageDegree: config.averageDegree, seed })
+      const wedding = generateWedding({ n, averageDegree: config.averageDegree, seed, structure: config.structure })
       for (let s = 0; s < config.series.length; s++) {
         const summary = runToEnd(algorithms[s], wedding, config.series[s].k, {
           heuristic: config.heuristic,
           stepLimit: config.stepLimit,
         })
-        yield { n, seed, series: s, events: summary.events, undos: summary.undos, ms: summary.ms, result: summary.result }
+        yield {
+          n,
+          seed,
+          series: s,
+          events: summary.events,
+          undos: summary.undos,
+          splits: summary.splits,
+          ms: summary.ms,
+          result: summary.result,
+        }
       }
     }
   }
@@ -153,17 +167,19 @@ export function experimentCsv(rows: ExperimentRow[], config: ExperimentConfig, v
     `# Wedding Tables experiment`,
     `# app version: ${version}`,
     `# sizes: ${MIN_EXPERIMENT_N}..${config.maxN} step 2; weddings per size: ${config.samples}; seeds: ${config.baseSeed}..${config.baseSeed + config.samples - 1}`,
-    `# average feuds per guest: ${config.averageDegree} (hard); heuristic: ${config.heuristic}; step limit: ${config.stepLimit}`,
+    `# average feuds per guest: ${config.averageDegree} (hard); structure: ${config.structure}; heuristic: ${config.heuristic}; step limit: ${config.stepLimit}`,
     `# series: ${config.series.map(seriesLabel).join('; ')}`,
     `# capped=true: the run hit the step limit, so its events are a lower bound, not a finished count`,
-    'n,seed,algorithm,events,undos,ms,result,capped',
+    'n,seed,algorithm,structure,events,undos,splits,ms,result,capped',
     ...rows.map((r) =>
       [
         r.n,
         r.seed,
         seriesLabel(config.series[r.series]),
+        config.structure,
         r.events,
         r.undos,
+        r.splits,
         r.ms.toFixed(3),
         r.result,
         r.result === 'limit',

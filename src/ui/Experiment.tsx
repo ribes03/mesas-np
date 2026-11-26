@@ -13,6 +13,7 @@ import { fitGrowth, MIN_FIT_SIZES } from '../experiment/fit'
 import { useI18n } from '../i18n'
 import { math } from './notation'
 import { RichText } from './RichText'
+import { STRUCTURES, type Structure } from '../model/generator'
 import { downloadText } from './download'
 import { ExperimentChart, type ChartSeries } from './ExperimentChart'
 
@@ -63,6 +64,7 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
   const [baseSeed, setBaseSeed] = useState(DEFAULT_EXPERIMENT.baseSeed)
   const [heuristic, setHeuristic] = useState(DEFAULT_EXPERIMENT.heuristic)
   const [stepLimit, setStepLimit] = useState(DEFAULT_EXPERIMENT.stepLimit)
+  const [structure, setStructure] = useState<Structure>(DEFAULT_EXPERIMENT.structure)
   const [selected, setSelected] = useState<Set<string>>(
     () => new Set(seriesOptions.filter((s) => s.defaultOn).map(keyOf)),
   )
@@ -85,6 +87,7 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
       baseSeed,
       heuristic,
       stepLimit,
+      structure,
       series: seriesOptions.filter((s) => selected.has(keyOf(s))).map(({ algorithmId, k }) => ({ algorithmId, k })),
     }
     const w = new Worker(new URL('../experiment/experiment.worker.ts', import.meta.url), { type: 'module' })
@@ -228,6 +231,16 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
                 if (Number.isInteger(v) && v >= 1 && v <= maxStepLimit) setStepLimit(v)
               }}
             />
+          </label>
+          <label className="field">
+            <span>{t('experiment.structure')}</span>
+            <select value={structure} disabled={running} onChange={(e) => setStructure(e.target.value as Structure)}>
+              {STRUCTURES.map((value) => (
+                <option key={value} value={value}>
+                  {t(`structure.${value}`)}
+                </option>
+              ))}
+            </select>
           </label>
           <fieldset className="series-picker" disabled={running}>
             <legend>{t('experiment.methods')}</legend>

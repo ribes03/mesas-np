@@ -63,8 +63,8 @@ describe('experiment', () => {
     const csv = experimentCsv(rows, config, '1.2.3').trim().split('\n')
     expect(csv[1]).toBe('# app version: 1.2.3')
     const header = csv.findIndex((l) => !l.startsWith('#'))
-    expect(csv[header]).toBe('n,seed,algorithm,events,undos,ms,result,capped')
-    expect(csv[header + 1]).toMatch(/^6,1,propagation k=2,\d+,0,[\d.]+,(found|none),false$/)
+    expect(csv[header]).toBe('n,seed,algorithm,structure,events,undos,splits,ms,result,capped')
+    expect(csv[header + 1]).toMatch(/^6,1,propagation k=2,random,\d+,0,0,[\d.]+,(found|none),false$/)
     expect(csv).toHaveLength(header + 1 + rows.length)
   })
 
@@ -85,6 +85,33 @@ describe('experiment', () => {
     expect(points[0].capped).toBe(false)
     expect(points.at(-1)!.capped).toBe(true)
     for (const p of points) expect(p.capped).toBe(p.limited >= 3) // 5 runs: the middle one is capped
+  })
+
+  it('runs the chosen structure and records splits', () => {
+    const clustered: ExperimentConfig = {
+      ...config,
+      maxN: 16,
+      samples: 2,
+      structure: 'clustered',
+      series: [
+        { algorithmId: 'backtracking', k: 3 },
+        { algorithmId: 'divideAndConquer', k: 3 },
+      ],
+    }
+    const rows = [...runExperiment(clustered, findAlgorithm)]
+    const csv = experimentCsv(rows, clustered, '1.0.0')
+    expect(csv).toContain('structure: clustered')
+    expect(csv).toMatch(/\n6,1,divideAndConquer k=3,clustered,/)
+    expect(rows.filter((r) => r.series === 0).every((r) => r.splits === 0)).toBe(true)
+    expect(rows.filter((r) => r.series === 1).some((r) => r.splits > 0)).toBe(true)
+  })
+
+  it('keeps the default chart: random weddings, propagation k=2 and backtracking k=3 only', () => {
+    expect(DEFAULT_EXPERIMENT.structure).toBe('random')
+    const series = defaultSeries(ALGORITHMS)
+    expect(series).toContainEqual({ algorithmId: 'propagation', k: 2 })
+    expect(series).toContainEqual({ algorithmId: 'backtracking', k: 3 })
+    expect(series.some((s) => s.algorithmId === 'divideAndConquer')).toBe(false)
   })
 
   it('rejects series an algorithm cannot run', () => {
