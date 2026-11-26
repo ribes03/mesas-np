@@ -276,7 +276,7 @@ Instrument switches: thin, square, precise.
 - True log ruling: faint green minor lines, soft green major lines, ink axes, ink-2 tick labels at 12.5px with superscript exponents, 13.5px axis labels. A placeholder before data shows the same 40px faint-green grid inside a soft-green border.
 
 ### Hall
-- Guests on a circle in a 640 viewBox; feud lines in pale grey at 0.9, turning red at 2.6 when both guests share a table, dashed for the latest conflict. Nodes filled by table colour with a 2px sheet stroke and the table number in 600; the active guest gets a 1.5px ink ring. Names in ink-2 outside the ring, hidden on crowded halls on phones. Caption below in label size with a small-caps lead word.
+- Guests on a circle in a 640 viewBox; feud lines in pale grey at 0.9, turning red at 2.6 when both guests share a table, dashed for the latest conflict. Nodes filled by table colour with a 2px sheet stroke and the table number in 600; the active guest gets a 1.5px ink ring. Names in ink-2 outside the ring: horizontal while each guest has room for its name along the circle, set radially like the figures on a dial when the hall is crowded (from about 40 guests), turned half a turn on the left half so they never read upside down; hidden on crowded halls on phones. Caption below in label size with a small-caps lead word.
 
 ### Counters
 - A definition list as a ruled table: term in ink-2 left, tabular value right, hairline under each row; the steps row in 600 ink.

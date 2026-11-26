@@ -30,6 +30,9 @@ function HallView({ wedding, plan, activeGuest = null, conflict = null, onGuestC
   const longestName = showNames ? Math.max(0, ...names.map((name) => name.length)) : 0
   const fontSize = n <= 24 ? 13 : n <= 40 ? 11 : 9
   const ringRadius = CENTER - 34 - longestName * fontSize * 0.6
+  // Horizontal names need about their width of arc each; past that, set them radially.
+  const arcPerGuest = (2 * Math.PI * ringRadius) / Math.max(n, 1)
+  const radialNames = showNames && arcPerGuest < longestName * fontSize * 0.55 + 8
   const nodeRadius = Math.max(4, Math.min(22, ((Math.PI * ringRadius) / Math.max(n, 1)) * 0.75))
 
   const positions = wedding.guests.map((_, i) => {
@@ -72,7 +75,23 @@ function HallView({ wedding, plan, activeGuest = null, conflict = null, onGuestC
             // Clear of the current-guest ring (nodeRadius + 5) so names never touch it.
             const labelRadius = nodeRadius + 11
             const cos = Math.cos(angle)
-            const anchor = cos > 0.3 ? 'start' : cos < -0.3 ? 'end' : 'middle'
+            const lx = x + labelRadius * cos
+            const ly = y + labelRadius * Math.sin(angle)
+            // Crowded halls set names along the radius, like the figures on a dial, so each name
+            // needs one line of height around the circle instead of its whole width. On the left
+            // half the text is turned half a turn so it never reads upside down.
+            const degrees = (angle * 180) / Math.PI
+            const leftHalf = cos < 0
+            const anchor = radialNames
+              ? leftHalf
+                ? 'end'
+                : 'start'
+              : cos > 0.3
+                ? 'start'
+                : cos < -0.3
+                  ? 'end'
+                  : 'middle'
+            const rotation = radialNames ? `rotate(${leftHalf ? degrees + 180 : degrees} ${lx} ${ly})` : undefined
             const label = table
               ? t('hall.guestAtTable', { name: names[i], table })
               : t('hall.guestUnseated', { name: names[i] })
@@ -99,8 +118,9 @@ function HallView({ wedding, plan, activeGuest = null, conflict = null, onGuestC
                 )}
                 {showNames && (
                   <text
-                    x={x + labelRadius * cos}
-                    y={y + labelRadius * Math.sin(angle)}
+                    x={lx}
+                    y={ly}
+                    transform={rotation}
                     textAnchor={anchor}
                     dominantBaseline="middle"
                     className="guest__name"

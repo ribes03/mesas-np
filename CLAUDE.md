@@ -70,4 +70,4 @@ Not verified: opening the app from the Windows browser over WSL2, a real private
 Known issues:
 - In the development build (`npm run dev`) playback at max speed can block the main thread for 100–450 ms; the production build stays under ~35 ms.
 - (fixed) Colours are CSS tokens; src/ui/designTokens.test.ts guards against literals.
-- Hall labels can touch each other at the top of the circle for n close to 60.
+- (fixed) Crowded halls set guest names radially; checked free of overlaps for n = 4 to 60 in both languages.
