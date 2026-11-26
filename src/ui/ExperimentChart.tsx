@@ -6,9 +6,12 @@ import { useMediaQuery } from './useMediaQuery'
 export interface ChartSeries {
   label: string
   color: string
-  points: { x: number; y: number; limited: number }[]
-  /** Fitted growth curve, drawn dashed. */
-  fit: { text: string; at: (x: number) => number } | null
+  /** One median per size. `capped`: the median itself hit the step limit (drawn hollow). */
+  points: { x: number; y: number; limited: number; runs: number; capped: boolean }[]
+  /** Fitted growth curve, drawn dashed up to the largest size it was fitted on. */
+  fit: { at: (x: number) => number; maxN: number } | null
+  /** The fitted formula with its scope, or why there is no fit. */
+  fitText: string
 }
 
 interface ExperimentChartProps {
@@ -125,7 +128,7 @@ export function ExperimentChart({ series, xMin, xMax, scale }: ExperimentChartPr
               stroke={s.color}
               strokeWidth={1.25}
               strokeDasharray="5 4"
-              points={fitSamples(xMin, xMax)
+              points={fitSamples(xMin, s.fit.maxN)
                 .map((v) => [v, s.fit!.at(v)] as const)
                 .filter(([, w]) => Number.isFinite(w) && w <= maxY * 1.05)
                 .map(([v, w]) => `${x(v)},${y(Math.max(scale === 'log' ? 1 : 0, w))}`)
@@ -147,18 +150,19 @@ export function ExperimentChart({ series, xMin, xMax, scale }: ExperimentChartPr
               key={p.x}
               cx={x(p.x)}
               cy={y(p.y)}
-              r={p.limited ? 4.5 : 3.25}
-              fill={p.limited ? '#fbfbf9' : s.color}
+              r={p.capped ? 4.5 : 3.25}
+              fill={p.capped ? 'var(--sheet)' : s.color}
               stroke={s.color}
               strokeWidth={1.5}
             >
               <title>
                 {toPlainText(
-                  t(p.limited ? 'chart.pointLimited' : 'chart.point', {
+                  t(p.capped ? 'chart.pointCapped' : p.limited ? 'chart.pointLimited' : 'chart.point', {
                     series: s.label,
                     n: p.x,
                     median: formatNumber(p.y, Number.isInteger(p.y) ? 0 : 1),
                     limited: p.limited,
+                    runs: p.runs,
                   }),
                 )}
               </title>

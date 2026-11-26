@@ -993,6 +993,11 @@ h2.subhead {
   height: 2px;
 }
 
+.legend__swatch--none {
+  height: 0;
+  background: none;
+}
+
 .legend__swatch--dashed {
   height: 0;
   border-top: 1.5px dashed;

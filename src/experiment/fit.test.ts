@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { exponentialFit, linearFit } from './fit'
+import { exponentialFit, fitGrowth, linearFit, MIN_FIT_SIZES } from './fit'
 
 describe('linearFit', () => {
   it('recovers the slope of y = a·n', () => {
@@ -27,5 +27,37 @@ describe('exponentialFit', () => {
   it('skips non-positive values and needs two points', () => {
     expect(exponentialFit([{ x: 1, y: 0 }, { x: 2, y: 4 }]).b).toBeNaN()
     expect(exponentialFit([{ x: 1, y: 2 }, { x: 2, y: 4 }, { x: 3, y: 0 }]).b).toBeCloseTo(2, 10)
+  })
+})
+
+describe('fitGrowth', () => {
+  const exp = (n: number, capped = false) => ({ n, median: 3 * 1.5 ** n, capped })
+
+  it('leaves out sizes whose median hit the step limit', () => {
+    // The capped sizes sit far below the true curve: including them would bend b down.
+    const points = [6, 8, 10, 12, 14].map((n) => exp(n)).concat([
+      { n: 16, median: 1000, capped: true },
+      { n: 18, median: 1000, capped: true },
+    ])
+    const fit = fitGrowth(points, 'exponential')
+    expect(fit.status).toBe('fitted')
+    if (fit.status !== 'fitted' || fit.kind !== 'exponential') throw new Error('expected an exponential fit')
+    expect(fit.b).toBeCloseTo(1.5, 10)
+    expect(fit.sizes).toBe(5)
+    expect(fit.maxN).toBe(14)
+  })
+
+  it('fits a line through the origin for polynomial series', () => {
+    const fit = fitGrowth([6, 8, 10, 12].map((n) => ({ n, median: 2 * n, capped: false })), 'polynomial')
+    if (fit.status !== 'fitted' || fit.kind !== 'linear') throw new Error('expected a linear fit')
+    expect(fit.a).toBeCloseTo(2, 10)
+    expect(fit.sizes).toBe(4)
+    expect(fit.maxN).toBe(12)
+  })
+
+  it('refuses to fit with fewer than four usable sizes', () => {
+    expect(MIN_FIT_SIZES).toBe(4)
+    const points = [exp(6), exp(8), exp(10), exp(12, true), exp(14, true)]
+    expect(fitGrowth(points, 'exponential')).toEqual({ status: 'tooFewSizes', sizes: 3 })
   })
 })

@@ -9,7 +9,7 @@ import {
   type ExperimentRow,
   type ExperimentSeries,
 } from '../experiment/runExperiment'
-import { exponentialFit, linearFit } from '../experiment/fit'
+import { fitGrowth, MIN_FIT_SIZES } from '../experiment/fit'
 import { useI18n } from '../i18n'
 import { math } from './notation'
 import { RichText } from './RichText'
@@ -119,33 +119,37 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
     const points = medians(rows, config.series.length)
     return config.series.map((s, i) => {
       const option = seriesOptions.find((o) => keyOf(o) === keyOf(s))
-      // Medians capped by the step limit are lower bounds, so they are left out of the fit.
-      const fitPoints = points[i].filter((p) => p.limited * 2 < p.runs).map((p) => ({ x: p.n, y: p.median }))
+      // Sizes whose median hit the step limit are left out of the fit (see fitGrowth).
+      const growth = fitGrowth(points[i], option?.kind ?? 'exponential')
       let fit: ChartSeries['fit'] = null
-      if (fitPoints.length >= 2 && option?.kind === 'polynomial') {
-        const a = linearFit(fitPoints)
-        if (Number.isFinite(a)) fit = { text: t('experiment.fitLinear', { a: formatNumber(a, 2) }), at: (x) => a * x }
-      } else if (fitPoints.length >= 2 && option?.kind === 'exponential') {
-        const { c, b } = exponentialFit(fitPoints)
-        if (Number.isFinite(b)) {
-          fit = {
-            text: t('experiment.fitExponential', { c: formatCoefficient(c, formatNumber), b: formatNumber(b, 2) }),
-            at: (x) => c * b ** x,
-          }
-        }
+      let fitText: string
+      if (growth.status === 'tooFewSizes') {
+        fitText = t('experiment.noFit', { sizes: growth.sizes, min: MIN_FIT_SIZES })
+      } else {
+        const formula =
+          growth.kind === 'linear'
+            ? t('experiment.fitLinear', { a: formatNumber(growth.a, 2) })
+            : t('experiment.fitExponential', {
+                c: formatCoefficient(growth.c, formatNumber),
+                b: formatNumber(growth.b, 2),
+              })
+        fitText = t('experiment.fitScope', { fit: formula, sizes: growth.sizes, maxN: growth.maxN })
+        const g = growth
+        fit = { at: g.kind === 'linear' ? (x) => g.a * x : (x) => g.c * g.b ** x, maxN: g.maxN }
       }
       return {
         label: `${option?.label ?? keyOf(s)} · ${option?.notation.startsWith('O(') ? math(option.notation) : (option?.notation ?? '')}`,
         color: SERIES_COLORS[i % SERIES_COLORS.length],
-        points: points[i].map((p) => ({ x: p.n, y: p.median, limited: p.limited })),
+        points: points[i].map((p) => ({ x: p.n, y: p.median, limited: p.limited, runs: p.runs, capped: p.capped })),
         fit,
+        fitText,
       }
     })
   }, [rows, config, seriesOptions, t, formatNumber])
 
   const running = status === 'running'
   const percent = progress.total ? Math.round((100 * progress.done) / progress.total) : 0
-  const anyLimited = chartSeries.some((s) => s.points.some((p) => p.limited))
+  const anyCapped = chartSeries.some((s) => s.points.some((p) => p.capped))
 
   return (
     <section className="panel experiment" aria-label={t('experiment.title')}>
@@ -314,25 +318,25 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
           ) : (
             <p className="chart-placeholder">{t('experiment.placeholder')}</p>
           )}
-          {chartSeries.some((s) => s.fit) && (
+          {chartSeries.length > 0 && rows.length > 0 && (
             <>
               <ul className="fits">
-                {chartSeries.map(
-                  (s) =>
-                    s.fit && (
-                      <li key={s.label}>
-                        <span className="legend__swatch legend__swatch--dashed" style={{ borderColor: s.color }} />
-                        <span>
-                          <RichText text={`${s.label}: ${s.fit.text}`} />
-                        </span>
-                      </li>
-                    ),
-                )}
+                {chartSeries.map((s) => (
+                  <li key={s.label}>
+                    <span
+                      className={s.fit ? 'legend__swatch legend__swatch--dashed' : 'legend__swatch legend__swatch--none'}
+                      style={{ borderColor: s.color }}
+                    />
+                    <span>
+                      <RichText text={`${s.label}: ${s.fitText}`} />
+                    </span>
+                  </li>
+                ))}
               </ul>
               <p className="note">{t('experiment.fitNote')}</p>
             </>
           )}
-          {anyLimited && (
+          {anyCapped && (
             <p className="note">{t('experiment.hollow')}</p>
           )}
         </div>

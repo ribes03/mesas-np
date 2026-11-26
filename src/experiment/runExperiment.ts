@@ -105,6 +105,22 @@ export interface MedianPoint {
   runs: number
   /** Runs stopped by the step limit (their count is a lower bound). */
   limited: number
+  /**
+   * True when the median itself rests on a capped run, so the real median is unknown and
+   * at least this value. Capped runs are the largest counts, so this happens exactly when
+   * the upper middle run (or the middle one, for an odd number of runs) was capped.
+   */
+  capped: boolean
+}
+
+/** Whether the median of these runs depends on a run that hit the step limit. */
+export function isMedianCapped(runs: Pick<ExperimentRow, 'events' | 'result'>[]): boolean {
+  if (runs.length === 0) return false
+  // Sort by events; among equal counts, put capped runs last (they are lower bounds).
+  const sorted = [...runs].sort(
+    (a, b) => a.events - b.events || Number(a.result === 'limit') - Number(b.result === 'limit'),
+  )
+  return sorted[Math.floor(sorted.length / 2)].result === 'limit'
 }
 
 /** Median number of events per size, for each series. */
@@ -124,6 +140,7 @@ export function medians(rows: ExperimentRow[], seriesCount: number): MedianPoint
         median: median(list.map((r) => r.events)),
         runs: list.length,
         limited: list.filter((r) => r.result === 'limit').length,
+        capped: isMedianCapped(list),
       }))
   })
 }
@@ -136,9 +153,19 @@ export function experimentCsv(rows: ExperimentRow[], config: ExperimentConfig, v
     `# sizes: ${MIN_EXPERIMENT_N}..${config.maxN} step 2; weddings per size: ${config.samples}; seeds: ${config.baseSeed}..${config.baseSeed + config.samples - 1}`,
     `# average feuds per guest: ${config.averageDegree} (hard); heuristic: ${config.heuristic}; step limit: ${config.stepLimit}`,
     `# series: ${config.series.map(seriesLabel).join('; ')}`,
-    'n,seed,algorithm,events,undos,ms,result',
+    `# capped=true: the run hit the step limit, so its events are a lower bound, not a finished count`,
+    'n,seed,algorithm,events,undos,ms,result,capped',
     ...rows.map((r) =>
-      [r.n, r.seed, seriesLabel(config.series[r.series]), r.events, r.undos, r.ms.toFixed(3), r.result].join(','),
+      [
+        r.n,
+        r.seed,
+        seriesLabel(config.series[r.series]),
+        r.events,
+        r.undos,
+        r.ms.toFixed(3),
+        r.result,
+        r.result === 'limit',
+      ].join(','),
     ),
   ]
   return lines.join('\n') + '\n'

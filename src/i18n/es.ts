@@ -195,9 +195,12 @@ export const es: Messages = {
   'experiment.logarithmic': 'Logarítmica',
   'experiment.placeholder': 'Lanza el experimento para dibujar la gráfica.',
   'experiment.hollow':
-    'Puntos huecos: algunas ejecuciones alcanzaron el límite de pasos, así que la mediana real es al menos esa.',
+    'Puntos huecos: la propia mediana alcanzó el límite de pasos, así que la real es al menos esa. Esos tamaños no entran en los ajustes.',
   'experiment.fitLinear': 'medido $≈ {a}·n$',
   'experiment.fitExponential': 'medido $≈ {c} · {b}^n$',
+  'experiment.fitScope': '{fit}, ajustado con {sizes} tamaños hasta $n$ = {maxN}',
+  'experiment.noFit': 'sin ajuste: solo {sizes} tamaños tienen la mediana por debajo del límite de pasos (hacen falta al menos {min})',
+  'chart.pointCapped': '{series}, $n$ = {n}: mediana de al menos {median} pasos ({limited} de {runs} ejecuciones alcanzaron el límite)',
   'experiment.fitNote':
     'Los ajustes se miden sobre bodas difíciles aleatorias. La O grande es una cota superior del peor caso, así que los recuentos medidos suelen quedar muy por debajo. Las líneas discontinuas muestran los ajustes.',
   'chart.label': 'Mediana de pasos frente al número de invitados',

@@ -301,6 +301,7 @@ Una sola página con tres zonas.
 - Dibuja las medianas en una gráfica SVG: eje X = n, eje Y = pasos, con interruptor de escala lineal / logarítmica.
 - En escala logarítmica la curva de 3 mesas debe verse como una recta ascendente y la de 2 mesas casi plana.
 - Se ejecuta en un Web Worker para no bloquear la página; muestra progreso y permite cancelar.
+- **Ejecuciones que alcanzan el límite de pasos**: cuentan en la mediana con el valor del límite (cota inferior). Si la propia mediana depende de una ejecución cortada, el punto se dibuja hueco y ese tamaño no entra en el ajuste, para no sesgarlo hacia abajo. Cada ajuste indica cuántos tamaños usó y el mayor n incluido; con menos de 4 tamaños válidos no se dibuja ajuste y se explica el motivo.
 
 ## Demo compartible y reproducible
 
@@ -314,7 +315,7 @@ Una sola página con tres zonas.
 
 - **Boda**: exportar e importar en JSON propio y en **DIMACS `.col`**, el formato estándar de coloración de grafos (`p edge n m` y una línea `e u v` por pareja enfadada, con nodos numerados desde 1). Permite contrastar los casos con solvers externos y cargar instancias de referencia publicadas.
 - **Reparto**: exportar la solución encontrada en JSON.
-- **Experimento**: exportar los resultados en CSV (`n, seed, algorithm, events, undos, ms, result`) e incluir en la cabecera los parámetros usados y la versión de la aplicación.
+- **Experimento**: exportar los resultados en CSV (`n, seed, algorithm, events, undos, ms, result, capped`) e incluir en la cabecera los parámetros usados y la versión de la aplicación. `capped` es `true` cuando la ejecución alcanzó el límite de pasos: sus `events` son una cota inferior, no un recuento terminado.
 
 ### Despliegue estático
 

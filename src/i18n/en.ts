@@ -195,9 +195,13 @@ export const en = {
   'experiment.linear': 'Linear',
   'experiment.logarithmic': 'Logarithmic',
   'experiment.placeholder': 'Run the experiment to draw the chart.',
-  'experiment.hollow': 'Hollow points: some runs hit the step limit, so the real median is at least that high.',
+  'experiment.hollow':
+    'Hollow points: the median itself hit the step limit, so the real median is at least that high. Those sizes are left out of the fits.',
   'experiment.fitLinear': 'measured $≈ {a}·n$',
   'experiment.fitExponential': 'measured $≈ {c} · {b}^n$',
+  'experiment.fitScope': '{fit}, fitted on {sizes} sizes up to $n$ = {maxN}',
+  'experiment.noFit': 'no fit: only {sizes} sizes have a median below the step limit (at least {min} are needed)',
+  'chart.pointCapped': '{series}, $n$ = {n}: median at least {median} steps ({limited} of {runs} runs hit the step limit)',
   'experiment.fitNote':
     'Fits are measured on random hard weddings. Big-O is a worst-case upper bound, so measured counts are normally well below it. Dashed lines show the fits.',
   'chart.label': 'Median steps against number of guests',

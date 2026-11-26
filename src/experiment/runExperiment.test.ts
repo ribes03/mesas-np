@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ALGORITHMS, findAlgorithm } from '../algorithms/registry'
 import {
+  isMedianCapped,
   DEFAULT_EXPERIMENT,
   defaultSeries,
   experimentCsv,
@@ -62,13 +63,55 @@ describe('experiment', () => {
     const csv = experimentCsv(rows, config, '1.2.3').trim().split('\n')
     expect(csv[1]).toBe('# app version: 1.2.3')
     const header = csv.findIndex((l) => !l.startsWith('#'))
-    expect(csv[header]).toBe('n,seed,algorithm,events,undos,ms,result')
-    expect(csv[header + 1]).toMatch(/^6,1,propagation k=2,\d+,0,[\d.]+,(found|none)$/)
+    expect(csv[header]).toBe('n,seed,algorithm,events,undos,ms,result,capped')
+    expect(csv[header + 1]).toMatch(/^6,1,propagation k=2,\d+,0,[\d.]+,(found|none),false$/)
     expect(csv).toHaveLength(header + 1 + rows.length)
+  })
+
+  it('marks capped runs in the CSV', () => {
+    const tiny = { ...config, maxN: 20, samples: 2, stepLimit: 50, series: [{ algorithmId: 'backtracking', k: 3 }] }
+    const rows = [...runExperiment(tiny, findAlgorithm)]
+    const lines = experimentCsv(rows, tiny, '1.0.0').trim().split('\n')
+    expect(lines.some((l) => l.startsWith('# capped=true'))).toBe(true)
+    const capped = lines.filter((l) => l.endsWith(',limit,true'))
+    expect(capped.length).toBe(rows.filter((r) => r.result === 'limit').length)
+    expect(capped.length).toBeGreaterThan(0)
+    expect(lines.some((l) => /,(found|none),true$/.test(l))).toBe(false)
+  })
+
+  it('flags a size whose median hit the step limit', () => {
+    const tiny = { ...config, maxN: 30, samples: 5, stepLimit: 2000, series: [{ algorithmId: 'backtracking', k: 3 }] }
+    const points = medians([...runExperiment(tiny, findAlgorithm)], 1)[0]
+    expect(points[0].capped).toBe(false)
+    expect(points.at(-1)!.capped).toBe(true)
+    for (const p of points) expect(p.capped).toBe(p.limited >= 3) // 5 runs: the middle one is capped
   })
 
   it('rejects series an algorithm cannot run', () => {
     const bad = { ...config, series: [{ algorithmId: 'propagation', k: 3 }] }
     expect(() => [...runExperiment(bad, findAlgorithm)]).toThrow(/does not support/)
+  })
+})
+
+describe('isMedianCapped', () => {
+  const run = (events: number, capped = false) => ({ events, result: capped ? ('limit' as const) : ('none' as const) })
+
+  it('is false when no run hit the limit', () => {
+    expect(isMedianCapped([run(1), run(2), run(3)])).toBe(false)
+  })
+
+  it('looks at the middle run for an odd count', () => {
+    expect(isMedianCapped([run(1), run(2), run(100, true)])).toBe(false)
+    expect(isMedianCapped([run(1), run(100, true), run(100, true)])).toBe(true)
+  })
+
+  it('looks at the upper middle run for an even count', () => {
+    expect(isMedianCapped([run(1), run(2), run(3), run(100, true)])).toBe(false)
+    expect(isMedianCapped([run(1), run(2), run(100, true), run(100, true)])).toBe(true)
+  })
+
+  it('treats a capped run as larger than a finished run with the same count', () => {
+    expect(isMedianCapped([run(1), run(100), run(100, true)])).toBe(false)
+    expect(isMedianCapped([run(100, true), run(100), run(100, true)])).toBe(true)
   })
 })
