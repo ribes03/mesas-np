@@ -28,6 +28,10 @@ interface CountersProps {
   /** Big-O of trying every plan, e.g. "O(k^n)". */
   everyPlanNotation: string
   bound: BoundDisplay
+  /** Division counters, only for algorithms that emit splits. */
+  division?: { splits: number; largestGroup: number; depth: number } | null
+  /** Translated rich text explaining the gain of the latest split, or null. */
+  gain?: string | null
   /** Shown in red when an algorithm's answer fails the independent check. */
   error: string | null
   formatBig: (value: bigint) => string
@@ -62,6 +66,27 @@ export function Counters(props: CountersProps) {
           <dd>{formatDuration(props.elapsedMs, formatNumber)}</dd>
         </div>
       </dl>
+      {props.division && (
+        <dl className="counters__division">
+          <div>
+            <dt>{t('counters.splits')}</dt>
+            <dd>{formatNumber(props.division.splits)}</dd>
+          </div>
+          <div>
+            <dt>{t('counters.largestGroup')}</dt>
+            <dd>{formatNumber(props.division.largestGroup)}</dd>
+          </div>
+          <div>
+            <dt>{t('counters.depth')}</dt>
+            <dd>{formatNumber(props.division.depth)}</dd>
+          </div>
+        </dl>
+      )}
+      {props.gain && (
+        <p className="gain">
+          <RichText text={props.gain} />
+        </p>
+      )}
       <Bound bound={props.bound} steps={props.steps} formatBig={props.formatBig} />
       <p className={`result result--${props.result ?? 'pending'}`} role="status">
         {props.result ? t(`result.${props.result}`) : t('counters.noResult')}

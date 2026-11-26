@@ -2,6 +2,7 @@ import { memo } from 'react'
 import { useI18n } from '../i18n'
 import type { Feud, SeatingPlan, Wedding } from '../model/types'
 import { displayGuestName } from './guestName'
+import { groupLetter } from './groupLetter'
 import { RichText } from './RichText'
 import { tableColor, tableTextColor } from './tableColors'
 
@@ -15,13 +16,35 @@ interface HallProps {
   /** In manual mode guests are clickable. */
   onGuestClick?: (guest: number) => void
   overlay?: string | null
+  /** Independent groups of the outermost active split (divide and conquer), if any. */
+  groups?: number[][] | null
+  /** Active splits nested inside the one drawn. */
+  nestedSplits?: number
+  /** Index in `groups` of the group being solved, or -1. */
+  currentGroup?: number
+  /** The current bridge guest, or -1. */
+  bridge?: number
 }
+
+/** Each group gets its own stroke pattern, so groups differ without relying on colour. */
+const GROUP_DASHES = ['5 3', '1.5 3', '9 3 2 3', '2 2', '12 4', '4 2 1 2']
 
 const SIZE = 640
 const CENTER = SIZE / 2
 
 /** The wedding as a graph: guests on a circle, feuds as lines, fill colour = table. */
-function HallView({ wedding, plan, activeGuest = null, conflict = null, onGuestClick, overlay }: HallProps) {
+function HallView({
+  wedding,
+  plan,
+  activeGuest = null,
+  conflict = null,
+  onGuestClick,
+  overlay,
+  groups = null,
+  currentGroup = -1,
+  bridge = -1,
+  nestedSplits = 0,
+}: HallProps) {
   const { t, formatNumber } = useI18n()
   const n = wedding.guests.length
   const names = wedding.guests.map((g) => displayGuestName(g.name, t))
@@ -39,6 +62,21 @@ function HallView({ wedding, plan, activeGuest = null, conflict = null, onGuestC
     const angle = (2 * Math.PI * i) / Math.max(n, 1) - Math.PI / 2
     return { x: CENTER + ringRadius * Math.cos(angle), y: CENTER + ringRadius * Math.sin(angle), angle }
   })
+
+  // Which group each guest belongs to while a split is active (-1: none).
+  const groupOf = new Int32Array(n).fill(-1)
+  groups?.forEach((members, index) => members.forEach((g) => (groupOf[g] = index)))
+  /** Members of a group pulled towards the centre, in circle order: the group's outline. */
+  const outline = (members: number[]) => {
+    const inner = ringRadius - nodeRadius - 9
+    return [...members]
+      .sort((a, b) => a - b)
+      .map((g) => {
+        const { angle } = positions[g]
+        return `${CENTER + inner * Math.cos(angle)},${CENTER + inner * Math.sin(angle)}`
+      })
+      .join(' ')
+  }
 
   const isLastConflict = (f: Feud) => conflict !== null && f.a === conflict.a && f.b === conflict.b
   const clash = (f: Feud) => plan[f.a] !== 0 && plan[f.a] === plan[f.b]
@@ -68,6 +106,20 @@ function HallView({ wedding, plan, activeGuest = null, conflict = null, onGuestC
             )
           })}
         </g>
+        {groups && (
+          <g className="groups" aria-hidden="true">
+            {groups.map((members, index) =>
+              members.length >= 3 ? (
+                <polygon
+                  key={index}
+                  points={outline(members)}
+                  className={index === currentGroup ? 'group-outline group-outline--current' : 'group-outline'}
+                  strokeDasharray={index === currentGroup ? undefined : GROUP_DASHES[index % GROUP_DASHES.length]}
+                />
+              ) : null,
+            )}
+          </g>
+        )}
         <g className="guests">
           {wedding.guests.map((guest, i) => {
             const { x, y, angle } = positions[i]
@@ -104,7 +156,35 @@ function HallView({ wedding, plan, activeGuest = null, conflict = null, onGuestC
                 aria-label={label}
               >
                 {activeGuest === i && <circle cx={x} cy={y} r={nodeRadius + 5} className="guest__ring" />}
+                {groupOf[i] >= 0 && (
+                  <circle
+                    cx={x}
+                    cy={y}
+                    r={nodeRadius + 3}
+                    className={groupOf[i] === currentGroup ? 'guest__group guest__group--current' : 'guest__group'}
+                    strokeDasharray={
+                      groupOf[i] === currentGroup ? undefined : GROUP_DASHES[groupOf[i] % GROUP_DASHES.length]
+                    }
+                  />
+                )}
+                {bridge === i && (
+                  <polygon
+                    className="guest__bridge"
+                    points={[0, 1, 2, 3]
+                      .map((q) => {
+                        const a = (q * Math.PI) / 2
+                        const r = nodeRadius + 8
+                        return `${x + r * Math.cos(a)},${y + r * Math.sin(a)}`
+                      })
+                      .join(' ')}
+                  />
+                )}
                 <circle cx={x} cy={y} r={nodeRadius} style={{ fill: tableColor(table) }} className="guest__node" />
+                {table === 0 && groupOf[i] >= 0 && nodeRadius >= 7 && (
+                  <text x={x} y={y} className="guest__letter" fontSize={nodeRadius * 0.9}>
+                    {groupLetter(groupOf[i])}
+                  </text>
+                )}
                 {table !== 0 && nodeRadius >= 7 && (
                   <text
                     x={x}
@@ -141,6 +221,23 @@ function HallView({ wedding, plan, activeGuest = null, conflict = null, onGuestC
           text={t('hall.caption', { guests: formatNumber(n), feuds: formatNumber(wedding.feuds.length) })}
         />
       </p>
+      {(groups || bridge >= 0) && (
+        <p className="caption caption--groups" role="status">
+          {groups && (
+            <RichText
+              text={t(currentGroup >= 0 ? 'hall.groupsSolving' : 'hall.groups', {
+                list: groups
+                  .map((members, index) => t('hall.groupItem', { letter: groupLetter(index), size: formatNumber(members.length) }))
+                  .join(', '),
+                letter: currentGroup >= 0 ? groupLetter(currentGroup) : '',
+              })}
+            />
+          )}
+          {groups && nestedSplits > 0 && <> · {t('hall.nested', { count: formatNumber(nestedSplits) })}</>}
+          {groups && bridge >= 0 && ' · '}
+          {bridge >= 0 && bridge < n && <RichText text={t('hall.bridgeGuest', { name: names[bridge] })} />}
+        </p>
+      )}
     </figure>
   )
 }

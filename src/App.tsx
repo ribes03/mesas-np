@@ -92,6 +92,27 @@ function describeGrowth(
   return `${t('growth.change', { from: from.n, to: to.n })} ${parts.join('; ')}`
 }
 
+/**
+ * "3 independent groups of 7, 8 and 9 guests: 3⁷ + 3⁸ + 3⁹ ≈ … instead of 3²⁴ ≈ …": what solving
+ * the groups separately saves, with the arithmetic visible.
+ */
+function describeGain(groups: number[][], k: number, { t, formatNumber, locale }: I18n): string {
+  const sizes = groups.map((g) => g.length).sort((a, b) => a - b)
+  const total = sizes.reduce((a, b) => a + b, 0)
+  const sum = sizes.reduce((acc, size) => acc + BigInt(k) ** BigInt(size), 0n)
+  const whole = BigInt(k) ** BigInt(total)
+  const value = (v: bigint) => `${v.toString().length > 12 ? '≈' : '='} ${formatBigCount(v, locale)}`
+  const terms =
+    sizes.length <= 4
+      ? sizes.map((size) => `${k}^${size}`).join(' + ')
+      : `${k}^${sizes[0]} + ${k}^${sizes[1]} + … + ${k}^${sizes[sizes.length - 1]}`
+  const formula = `$${terms} ${value(sum)}$ ${t('gain.insteadOf')} $${k}^{${total}} ${value(whole)}$`
+  const list = new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' })
+  return sizes.length <= 6
+    ? t('gain.few', { count: sizes.length, sizes: list.format(sizes.map((s) => formatNumber(s))), formula })
+    : t('gain.many', { count: sizes.length, largest: formatNumber(sizes[sizes.length - 1]), formula })
+}
+
 interface Session {
   player: Player
   elapsedMs: number
@@ -496,6 +517,10 @@ export default function App() {
               conflict={manualMode ? null : player.lastConflict}
               onGuestClick={manualMode ? clickGuest : undefined}
               overlay={mode === 'solving' ? t('app.solving') : null}
+            groups={manualMode ? null : (player.splitStack[0]?.groups ?? null)}
+            currentGroup={manualMode ? -1 : (player.splitStack[0]?.current ?? -1)}
+            nestedSplits={manualMode ? 0 : Math.max(0, player.splitStack.length - 1)}
+            bridge={manualMode || !algorithm.emitsSplits || player.atEnd ? -1 : player.bridge}
             />
             {manualMode ? (
               <section className="panel manual" aria-label={t('manual.title')}>
@@ -559,6 +584,16 @@ export default function App() {
               value: isProven(algorithm.complexity) ? algorithm.complexity.evaluate(guests, feuds, k) : 0n,
             }}
             formatBig={formatBig}
+          division={
+            algorithm.emitsSplits
+              ? { splits: player.splits, largestGroup: player.largestGroupSolved, depth: player.depth }
+              : null
+          }
+          gain={
+            algorithm.emitsSplits && (player.splitStack[0]?.groups ?? player.lastSplit)
+              ? describeGain(player.splitStack[0]?.groups ?? player.lastSplit!, k, i18n)
+              : null
+          }
             error={error}
           />
         </main>

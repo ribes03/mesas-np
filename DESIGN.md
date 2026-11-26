@@ -279,6 +279,8 @@ Instrument switches: thin, square, precise.
 - Guests on a circle in a 640 viewBox; feud lines in pale grey at 0.9, turning red at 2.6 when both guests share a table, dashed for the latest conflict. Nodes filled by table colour with a 2px sheet stroke and the table number in 600; the active guest gets a 1.5px ink ring. Names in ink-2 outside the ring: horizontal while each guest has room for its name along the circle, set radially like the figures on a dial when the hall is crowded (from about 40 guests), turned half a turn on the left half so they never read upside down; hidden on crowded halls on phones. Caption below in label size with a small-caps lead word.
 
 ### Counters
+- **Independent groups (divide and conquer).** While a split is active the hall draws the outermost split: each group gets an outline drawn inside the ring through its members, a ring around each member and, inside each unseated member, its group letter (A, B, C…). Groups differ by stroke pattern (dashed, dotted, dash-dot…) in `ink-2`, never by colour alone; the group being solved is drawn solid, 2px, in `ruling`. The current bridge guest gets an ink diamond (1.5px). A caption line lists the groups with their sizes, the one being solved, nested splits and the bridge guest.
+- **Division counters and gain line.** For methods that split, three more ruled rows (splits, largest group solved, current recursion depth) and a sentence that sets the sum of the groups' search spaces against the whole one, as typeset maths (kᵃ + kᵇ + kᶜ instead of kᵃ⁺ᵇ⁺ᶜ).
 - A definition list as a ruled table: term in ink-2 left, tabular value right, hairline under each row; the steps row in 600 ink.
 
 ## Do's and Don'ts

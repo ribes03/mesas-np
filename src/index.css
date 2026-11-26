@@ -710,6 +710,67 @@ h2.subhead {
   stroke: var(--ink);
 }
 
+/* Divide and conquer: independent groups and the bridge guest. Groups differ by stroke pattern
+   and by the letter inside unseated members; the group being solved is solid and thicker. */
+.group-outline {
+  fill: none;
+  stroke: var(--ink-2);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.group-outline--current {
+  fill: none;
+  stroke: var(--ruling);
+  stroke-width: 2;
+}
+
+.guest__group {
+  fill: none;
+  stroke: var(--ink-2);
+  stroke-width: 1.2;
+}
+
+.guest__group--current {
+  stroke: var(--ruling);
+  stroke-width: 2;
+}
+
+.guest__bridge {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-linejoin: miter;
+}
+
+.guest__letter {
+  text-anchor: middle;
+  dominant-baseline: central;
+  font-weight: 600;
+  font-variant-caps: normal;
+  fill: var(--ink);
+  pointer-events: none;
+}
+
+.hall .caption--groups {
+  margin-top: 0.1rem;
+}
+
+.counters__division {
+  margin-top: 0.6rem !important;
+}
+
+.gain {
+  margin: 0.6rem 0 0;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+  line-height: 1.55;
+}
+
+.gain .math {
+  white-space: normal;
+}
+
 /* ---------- Timeline and manual mode ---------- */
 
 .timeline {
