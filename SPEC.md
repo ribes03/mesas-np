@@ -1,0 +1,267 @@
+# Mesas de boda: visualizador de P contra NP
+
+## Objetivo
+
+Aplicación web local que muestra, con el problema de las mesas de una boda, la diferencia entre:
+
+- **Comprobar** un reparto (rápido siempre).
+- **Encontrar** un reparto con 2 mesas (rápido: hay truco).
+- **Encontrar** un reparto con 3 o más mesas (el mejor método conocido explota de forma exponencial).
+
+Quien la use debe poder *ver* el salto de polinómico a exponencial, no solo leerlo.
+
+Además, la aplicación debe poder **enseñarse a terceros**: cualquier caso o resultado interesante tiene que poder compartirse con un enlace y reproducirse exactamente en otra máquina (ver "Demo compartible y reproducible").
+
+## El problema
+
+- Hay `n` invitados y una lista de **enfados**: parejas que no pueden compartir mesa.
+- Hay `k` mesas. No hay límite de sillas por mesa.
+- Pregunta: ¿existe un reparto en el que ninguna pareja enfadada coincida?
+
+Formalmente es la k-coloración de un grafo: invitados = nodos, enfados = aristas, mesas = colores.
+Con k = 2 está en P (comprobar si el grafo es bipartito). Con k ≥ 3 es NP-completo.
+
+## Idioma
+
+Este documento está en español, pero **todo lo que produzcas va en inglés**:
+
+- Interfaz: etiquetas, botones, mensajes, textos de ayuda, ejes de la gráfica, cabeceras de los CSV, título de la página.
+- Código: nombres de archivos y carpetas, tipos, funciones, variables, valores de los eventos, parámetros de la URL, claves de los JSON.
+- Comentarios, nombres y descripciones de los tests, mensajes de commit, README y `DECISIONS.md`.
+
+No debe quedar ningún identificador ni texto en español en el repositorio, salvo este `SPEC.md`.
+
+### Glosario
+
+Usa siempre estos términos, tanto en pantalla como en el código:
+
+| En este documento | En inglés |
+|---|---|
+| Boda | Wedding |
+| Invitado / invitados | Guest / guests |
+| Enfado / enfados | Feud / feuds |
+| Mesa / mesas | Table / tables |
+| Reparto | Seating plan |
+| Salón | Hall |
+| Nueva boda | New wedding |
+| Dificultad: fácil / difícil / imposible | Difficulty: easy / hard / impossible |
+| Semilla | Seed |
+| Propagación (solo 2 mesas) | Propagation (2 tables only) |
+| Retroceso | Backtracking |
+| Heurística | Heuristic |
+| Modo manual | Manual mode |
+| Comprobar | Check (en código: `verify`) |
+| Reproducir / pausa / paso a paso / reiniciar | Play / Pause / Step / Reset |
+| Velocidad | Speed |
+| Resolver sin animar | Solve without animation |
+| Veces sentado / veces deshecho | Seatings / Undos |
+| Hay reparto | Seating plan found |
+| No hay reparto | No seating plan exists |
+| Límite alcanzado | Step limit reached |
+| Repartos posibles | Possible seating plans |
+| Experimento | Experiment |
+| Barra de tiempo | Timeline |
+| Copiar enlace | Copy link |
+| Importar / exportar | Import / Export |
+
+## Stack
+
+- Vite + React + TypeScript. Sin librerías de UI, de grafos ni de gráficas.
+- Dibujo con SVG hecho a mano.
+- Tests con Vitest.
+
+## Estructura
+
+```
+src/
+  model/
+    types.ts          Guest, Feud, Wedding, SeatingPlan
+    generator.ts      bodas aleatorias con semilla
+    random.ts         PRNG con semilla (mulberry32)
+    format.ts         importar y exportar bodas (JSON y DIMACS .col)
+    urlState.ts       estado de la aplicación <-> parámetros de la URL
+  algorithms/
+    verify.ts         verificador
+    twoTables.ts      propagación en cadena (BFS)
+    backtracking.ts   backtracking para k mesas
+    events.ts         tipos de evento que emiten los algoritmos
+    registry.ts       lista de algoritmos disponibles
+    TEMPLATE.ts       ejemplo mínimo comentado para añadir un algoritmo
+  player/
+    player.ts         aplica eventos al estado; registro de eventos; avanzar y retroceder
+  ui/
+    Hall.tsx          grafo en SVG
+    Controls.tsx
+    Counters.tsx
+    Timeline.tsx      barra para arrastrar por el registro de eventos
+    Experiment.tsx    gráfica de pasos frente a n
+  App.tsx
+```
+
+Los algoritmos son funciones puras, sin dependencias de React.
+
+## Arquitectura
+
+Tres capas que solo se comunican por la lista de eventos:
+
+1. **Núcleo** (`model/`, `algorithms/`): TypeScript puro. Los algoritmos no dibujan; emiten eventos.
+2. **Reproductor** (`player/`): consume eventos, mantiene el estado del salón y los contadores, y guarda los eventos en un registro para poder ir hacia atrás. El registro se limita a 300.000 eventos; superado ese número se sigue contando pero ya no se puede retroceder más allá del límite, y la interfaz lo indica.
+3. **Vista** (`ui/`): pinta el estado. No conoce los algoritmos.
+
+### Algoritmos enchufables
+
+Todo algoritmo cumple esta interfaz y se da de alta en `registry.ts`:
+
+```ts
+interface Algorithm {
+  id: string;                  // estable; se usa en la URL
+  name: string;                // se muestra en el selector
+  description: string;
+  supports(k: number): boolean; // p. ej. la propagación solo admite k = 2
+  run(wedding: Wedding, k: number): Generator<SolverEvent>;
+}
+```
+
+Añadir un método nuevo consiste en crear un archivo en `algorithms/` y una línea en `registry.ts`. El selector, la animación, los contadores y el Experimento lo recogen sin más cambios.
+
+El veredicto de cualquier algoritmo se valida siempre con `verify.ts`, que es independiente: si un algoritmo dice que hay reparto y el reparto no pasa la comprobación, la interfaz muestra un error visible. Así un método nuevo no puede dar un resultado falso sin que se note.
+
+## Algoritmos
+
+Los algoritmos de búsqueda son **generadores** (`function*`) que emiten un evento por paso, para poder animarlos y contarlos:
+
+```ts
+type SolverEvent =
+  | { type: 'seat'; guest: number; table: number }
+  | { type: 'unseat'; guest: number }                // deshacer
+  | { type: 'conflict'; a: number; b: number }
+  | { type: 'done'; result: 'found' | 'none' | 'limit' };
+```
+
+### 1. Comprobar (`verify.ts`)
+
+Recibe una boda y un reparto completo. Recorre la lista de enfados una vez y devuelve las parejas en conflicto. Coste O(m), con m = número de enfados.
+
+### 2. Dos mesas (`twoTables.ts`)
+
+Solo para k = 2. Para cada invitado sin sentar: se sienta en la mesa 1, sus enemigos van a la 2, los enemigos de estos a la 1, y así en cadena (BFS). Si alguien ya sentado queda en la misma mesa que un enemigo, emite `conflict` y termina con `none`. Nunca deshace. Coste O(n + m).
+
+### 3. Retroceso (`backtracking.ts`)
+
+Para cualquier k. Recorre los invitados en orden; a cada uno le prueba las mesas 1..k que no choquen con enemigos ya sentados. Si ninguna vale, emite `unseat` sobre el anterior y prueba su siguiente mesa.
+
+- Rompe la simetría: el primer invitado va siempre a la mesa 1.
+- Opción activable: elegir primero al invitado con menos mesas disponibles (heurística DSATUR). Sirve para enseñar que una heurística mejora mucho los casos normales pero no elimina la explosión.
+- Límite de seguridad configurable (por defecto 5.000.000 de eventos); al alcanzarlo emite `done` con `limit`.
+
+## Generador de bodas
+
+- Parámetros: `n`, grado medio de enfados por invitado, semilla.
+- Mismos parámetros y misma semilla producen siempre la misma boda.
+- Tres ajustes de dificultad para k = 3:
+  - **easy**: grado medio 2.
+  - **hard**: grado medio 4,7. Cerca de este valor los grafos aleatorios pasan de ser casi siempre 3-coloreables a casi nunca, y es donde el retroceso más sufre.
+  - **impossible**: grado medio 7.
+- Nombres: lista fija de 30 nombres cortos en orden alfabético (Ana, Ben, Carla, Dan…); a partir del final de la lista, "Guest 31", etc.
+
+## Pantalla
+
+Una sola página con tres zonas.
+
+### Salón (centro)
+
+- Invitados colocados en círculo, como nodos SVG con su nombre.
+- Color de relleno según la mesa; gris si aún no está sentado. Además del color, cada nodo muestra el número de mesa (no depender solo del color).
+- Enfados como líneas finas; en rojo y más gruesas cuando los dos extremos comparten mesa.
+- **Modo manual**: clic en un invitado lo pasa a la mesa siguiente. El verificador se ejecuta tras cada clic y marca los conflictos. Así se experimenta que comprobar es inmediato y encontrar no.
+
+### Controles (lateral)
+
+- Invitados `n`: deslizador de 4 a 60.
+- Mesas `k`: 2, 3 o 4.
+- Dificultad: easy / hard / impossible.
+- Semilla y botón de nueva boda.
+- Método: propagación (solo 2 mesas) o retroceso; casilla para la heurística.
+- Reproducir, pausa, paso a paso, velocidad, reiniciar.
+- Botón de resolver sin animar (ejecuta hasta el final y muestra solo los contadores).
+
+### Contadores (lateral o pie)
+
+- Invitados sentados ahora mismo.
+- Veces que se ha sentado a alguien.
+- Veces que se ha deshecho.
+- Tiempo transcurrido.
+- Resultado: hay reparto, no hay reparto o límite alcanzado.
+- Texto fijo con el tamaño del espacio de búsqueda: repartos posibles = k^n (con BigInt y notación científica si es grande).
+
+### Experimento (pestaña o sección inferior)
+
+- Para n = 6, 8, 10 … hasta un máximo elegible, genera varias bodas difíciles por tamaño (por defecto 10) y cuenta los eventos de:
+  - propagación con 2 mesas,
+  - retroceso con 3 mesas.
+- Dibuja las medianas en una gráfica SVG: eje X = n, eje Y = pasos, con interruptor de escala lineal / logarítmica.
+- En escala logarítmica la curva de 3 mesas debe verse como una recta ascendente y la de 2 mesas casi plana.
+- Se ejecuta en un Web Worker para no bloquear la página; muestra progreso y permite cancelar.
+
+## Demo compartible y reproducible
+
+### Enlace que reproduce el caso
+
+- Todo el estado relevante vive en la URL: `n`, `k`, `difficulty`, `seed`, `algorithm`, `heuristic` y, opcionalmente, la posición en el registro de eventos (`step`).
+- Botón de copiar enlace. Abrir ese enlace en otra máquina muestra exactamente la misma boda y el mismo recorrido.
+- Para bodas importadas (sin semilla), el enlace incluye la boda codificada en el fragmento `#` si cabe en 2.000 caracteres; si no, se avisa de que hay que compartir el archivo.
+
+### Importar y exportar
+
+- **Boda**: exportar e importar en JSON propio y en **DIMACS `.col`**, el formato estándar de coloración de grafos (`p edge n m` y una línea `e u v` por enfado, con nodos numerados desde 1). Permite contrastar los casos con solvers externos y cargar instancias de referencia publicadas.
+- **Reparto**: exportar la solución encontrada en JSON.
+- **Experimento**: exportar los resultados en CSV (`n, seed, algorithm, events, undos, ms, result`) e incluir en la cabecera los parámetros usados y la versión de la aplicación.
+
+### Despliegue estático
+
+- `npm run build` genera en `dist/` un sitio estático sin servidor, que funciona servido desde cualquier subruta (`base: './'` en la configuración de Vite) y también en GitHub Pages.
+- Incluir un workflow de GitHub Actions (`.github/workflows/pages.yml`) que construya y publique en GitHub Pages al hacer push a `main`. Debe ejecutar los tests antes de publicar.
+- `npm run preview` sirve la versión construida para probarla en local.
+
+### Repositorio
+
+- Inicializar git con un `.gitignore` adecuado y commits por fases.
+- `README.md` con: qué es, captura o descripción de la pantalla, cómo arrancarlo, cómo añadir un algoritmo propio, cómo reproducir un experimento y enlace a la demo publicada (dejar el hueco).
+- Licencia MIT.
+- La versión de `package.json` se muestra en el pie de la página y en los CSV exportados.
+
+### Qué demuestra la demo y qué no
+
+Incluir en el README y en un texto breve de la propia página: que un algoritmo vaya rápido en los casos probados es una evidencia empírica, no una demostración. La aplicación sirve para enseñar un método y para que otros intenten romperlo con casos difíciles; una afirmación sobre su coste en el peor caso necesita una prueba matemática aparte.
+
+## Criterios de aceptación
+
+1. `npm install && npm run dev` arranca sin errores y la página carga en `http://localhost:5173`.
+2. `npm test` pasa. Tests mínimos:
+   - `verify` detecta conflictos y acepta repartos válidos.
+   - `twoTables` y `backtracking` con k = 2 dan siempre el mismo veredicto en 200 bodas aleatorias.
+   - Todo reparto que devuelve un algoritmo pasa `verify`.
+   - `backtracking` responde `none` en un grupo de 4 invitados todos enfadados entre sí con k = 3.
+   - El generador es determinista para una misma semilla.
+3. Con n = 40, k = 2, la propagación termina al instante.
+4. Con n = 40, k = 3, dificultad hard, el retroceso muestra muchos deshechos en al menos algunas semillas.
+5. La animación no bloquea la interfaz; pausa y paso a paso responden.
+6. `npm run build` termina sin errores de TypeScript.
+7. La barra de tiempo permite retroceder y avanzar por el registro de eventos, y el salón refleja cada posición.
+8. Copiar el enlace, abrirlo en una ventana privada y pulsar reproducir da los mismos contadores finales.
+9. Exportar una boda a `.col`, importarla de nuevo y resolverla da el mismo veredicto. Hay tests de ida y vuelta para JSON y `.col`.
+10. `npm run preview` sirve `dist/` correctamente, también copiando `dist/` a una subcarpeta.
+11. Añadir un algoritmo siguiendo `TEMPLATE.ts` lo hace aparecer en el selector y en el Experimento sin tocar `ui/`.
+12. No queda español en el repositorio fuera de `SPEC.md`: ni en identificadores, ni en nombres de archivo, ni en textos de pantalla, ni en comentarios.
+
+## Entorno: WSL2
+
+- Crear el proyecto dentro del sistema de archivos de Linux (por ejemplo `~/proyectos/mesas-np`), no bajo `/mnt/c`: la recarga en caliente de Vite es lenta y poco fiable sobre discos de Windows.
+- Comprobar Node con `node -v`. Si no está o es antiguo, instalar la LTS actual con nvm.
+- Abrir `http://localhost:5173` desde el navegador de Windows. Si no conecta, arrancar con `npm run dev -- --host` y usar la dirección de red que imprime Vite.
+
+## Fuera de alcance
+
+- Backend, base de datos, cuentas de usuario.
+- Límite de sillas por mesa.
+- Traducción a SAT y uso de solvers externos (posible ampliación futura).
