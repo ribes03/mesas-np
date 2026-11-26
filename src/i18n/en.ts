@@ -26,6 +26,9 @@ export const en = {
   'algorithm.backtracking.name': 'Backtracking',
   'algorithm.backtracking.description':
     'Tries every table for each guest and undoes the previous choice when stuck. Works for any number of tables, but can take exponential time.',
+  'algorithm.divideAndConquer.name': 'Divide and conquer',
+  'algorithm.divideAndConquer.description':
+    'Seats forced guests, splits the rest into groups with no feuds between them and solves each group on its own; inside a group it tries every table for a bridge guest that breaks it apart.',
   'algorithm.greedy.name': 'Greedy (template)',
   'algorithm.greedy.description': 'Each guest takes the lowest free table and never moves. Fast but may give up.',
 
@@ -36,6 +39,8 @@ export const en = {
   'complexity.backtracking':
     'In the worst case it tries every table for every guest, $k × k × … × k = k^n$ combinations, before it can answer.',
   'complexity.bruteForce': 'Each of the $n$ guests can sit at any of the $k$ tables, so there are $k^n$ possible plans.',
+  'complexity.divideAndConquer':
+    'No better worst-case bound than this is proven for this method in general; it becomes fast when the wedding breaks into small independent groups, because their costs add up instead of multiplying.',
   'complexity.greedy': 'Each guest looks at their enemies once and takes the lowest free table, never undoing.',
   'bigO.legend': '$n$ = guests · $m$ = feuding pairs · $k$ = tables',
   'bigO.polynomial': 'polynomial',

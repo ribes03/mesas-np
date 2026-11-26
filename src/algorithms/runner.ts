@@ -8,6 +8,8 @@ export interface RunSummary {
   events: number
   seatings: number
   undos: number
+  /** `split` events (only divide and conquer emits them). */
+  splits: number
   ms: number
 }
 
@@ -23,6 +25,7 @@ export function runToEnd(
   let events = 0
   let seatings = 0
   let undos = 0
+  let splits = 0
   let result: SolverResult | null = null
   for (const event of algorithm.run(wedding, k, options)) {
     if (event.type === 'done') {
@@ -36,8 +39,10 @@ export function runToEnd(
     } else if (event.type === 'unseat') {
       plan[event.guest] = UNSEATED
       undos++
+    } else if (event.type === 'split') {
+      splits++
     }
   }
   if (result === null) throw new Error(`Algorithm "${algorithm.id}" ended without a done event`)
-  return { result, plan, events, seatings, undos, ms: performance.now() - start }
+  return { result, plan, events, seatings, undos, splits, ms: performance.now() - start }
 }

@@ -57,7 +57,9 @@ export function seriesLabel(series: ExperimentSeries): string {
  * With the built-in methods this gives "propagation k=2" and "backtracking k=3".
  */
 export function defaultSeries(algorithms: Algorithm[]): ExperimentSeries[] {
-  return algorithms.flatMap((a) =>
+  return algorithms
+    .filter((a) => !a.experimentOptIn)
+    .flatMap((a) =>
     a.supports(3) ? [{ algorithmId: a.id, k: 3 }] : a.supports(2) ? [{ algorithmId: a.id, k: 2 }] : [],
   )
 }

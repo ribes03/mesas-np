@@ -7,6 +7,16 @@ export type SolverEvent =
   | { type: 'seat'; guest: number; table: number }
   | { type: 'unseat'; guest: number } // undo
   | { type: 'conflict'; a: number; b: number }
+  // Divide and conquer: the unseated guests fall into independent groups (smallest first).
+  | { type: 'split'; groups: number[][] }
+  // Start solving group `index` of the innermost active split.
+  | { type: 'enterGroup'; index: number }
+  // Finish the group being solved, with or without a seating for it.
+  | { type: 'leaveGroup'; solved: boolean }
+  // The innermost active split is over.
+  | { type: 'join' }
+  // The guest chosen to break a group apart (tried at each free table in turn).
+  | { type: 'bridge'; guest: number }
   | { type: 'done'; result: SolverResult }
 
 /** Optional settings. An algorithm ignores the ones it does not use. */
@@ -45,6 +55,10 @@ export interface Algorithm {
   supports(k: number): boolean
   /** Whether the "Heuristic" option changes anything for this algorithm. */
   usesHeuristic?: boolean
+  /** Emits split / enterGroup / leaveGroup / join / bridge events (shows the division counters). */
+  emitsSplits?: boolean
+  /** Left out of the Experiment's default series (it stays available as an option). */
+  experimentOptIn?: boolean
   complexity: Complexity
   run(wedding: Wedding, k: number, options?: RunOptions): Generator<SolverEvent>
 }

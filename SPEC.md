@@ -123,6 +123,7 @@ src/
     verify.ts         verificador
     twoTables.ts      propagación en cadena (BFS)
     backtracking.ts   backtracking para k mesas
+    divideAndConquer.ts  divide y vencerás: grupos independientes e invitado puente
     events.ts         tipos de evento que emiten los algoritmos
     registry.ts       lista de algoritmos disponibles
     TEMPLATE.ts       ejemplo mínimo comentado para añadir un algoritmo
@@ -198,8 +199,15 @@ type SolverEvent =
   | { type: 'seat'; guest: number; table: number }
   | { type: 'unseat'; guest: number }                // deshacer
   | { type: 'conflict'; a: number; b: number }
+  | { type: 'split'; groups: number[][] }            // los invitados sin sentar forman grupos independientes
+  | { type: 'enterGroup'; index: number }            // empieza a resolverse el grupo `index` de la división activa
+  | { type: 'leaveGroup'; solved: boolean }          // termina ese grupo, con o sin éxito
+  | { type: 'join' }                                 // termina la división activa
+  | { type: 'bridge'; guest: number }                // invitado puente elegido para romper un grupo
   | { type: 'done'; result: 'found' | 'none' | 'limit' };
 ```
+
+Los eventos de división (`split`, `enterGroup`, `leaveGroup`, `join`, `bridge`) son opcionales: solo los emite el método que divide. El reproductor los aplica y los deshace en la barra de tiempo, e **ignora sin fallar** cualquier tipo de evento que no conozca. Todos los eventos menos `done` cuentan como pasos y para el límite de pasos.
 
 ### 1. Comprobar (`verify.ts`)
 
@@ -217,6 +225,25 @@ Para cualquier k. Recorre los invitados en orden; a cada uno le prueba las mesas
 - Opción activable: elegir primero al invitado con menos mesas disponibles (heurística DSATUR). Sirve para enseñar que una heurística mejora mucho los casos normales pero no elimina la explosión.
 - Límite de seguridad configurable (por defecto 5.000.000 de eventos); al alcanzarlo emite `done` con `limit`.
 
+### 4. Divide y vencerás (`divideAndConquer.ts`)
+
+Id `divideAndConquer`; nombre "Divide and conquer" / "Divide y vencerás". Idea: cuando los invitados que quedan sin sentar forman grupos sin parejas enfadadas entre ellos, cada grupo es una boda independiente y se resuelve por separado; los costes se suman en lugar de multiplicarse.
+
+`solve(invitados sin sentar, reparto actual)`:
+
+1. Si un invitado no tiene ninguna mesa libre, la rama falla.
+2. Si un invitado tiene exactamente una mesa libre, se le sienta (movimiento forzado) y se sigue.
+3. Se calculan las componentes conexas del grafo de enfados restringido a los invitados sin sentar. Los sentados no conectan nada: solo limitan las mesas de sus enemigos sin sentar.
+4. Si hay más de una componente, se emite `split` y cada una se resuelve por separado, de menor a mayor (`enterGroup` … `leaveGroup`). Si una falla, falla toda la rama, sin reintentar las demás con otros repartos, porque dado el reparto actual son independientes. Al terminar se emite `join`.
+5. Si hay una sola componente, se elige el **invitado puente** (`bridge`): el que mejor la rompe. Se prefiere un punto de articulación que deje la división más equilibrada (el trozo mayor lo más pequeño posible); si no hay ninguno, el invitado con más enemigos sin sentar, y a igualdad, el de menos mesas libres. Se prueba cada mesa libre para él y se recurre.
+
+Requisitos:
+
+- Ruptura de simetría solo donde es correcta: una componente sin enemigos sentados puede fijar su invitado puente a la mesa 1.
+- Respeta el límite de pasos como los demás.
+- Cuando una rama falla, emite `unseat` de todo lo sentado dentro de ella, de modo que reproducir los eventos siempre coincide con el estado real.
+- Coste: notación `O(k^n)`, tipo exponencial. La explicación dice con honestidad que no hay demostrada una cota mejor en el peor caso para este método en general, y que se vuelve rápido cuando la boda se rompe en grupos pequeños independientes.
+
 ## Generador de bodas
 
 - Parámetros: `n`, grado medio (parejas enfadadas por invitado), semilla.
@@ -226,6 +253,11 @@ Para cualquier k. Recorre los invitados en orden; a cada uno le prueba las mesas
   - **hard**: grado medio 4,7. Cerca de este valor los grafos aleatorios pasan de ser casi siempre 3-coloreables a casi nunca, y es donde el retroceso más sufre.
   - **impossible**: grado medio 7.
 - Nombres: lista fija de 30 nombres cortos en orden alfabético (Ana, Ben, Carla, Dan…); a partir del final de la lista, "Guest 31", etc.
+- **Estructura** (`structure`), por defecto `random`, de modo que todo enlace y semilla anteriores siguen produciendo exactamente la misma boda:
+  - `random` (aleatoria): el comportamiento de siempre.
+  - `clustered` (en grupos): varios grupos de invitados con muchos enfados dentro de cada grupo y solo unas pocas parejas enfadadas entre grupos. Parámetros con valores por defecto: número de grupos (`max(2, round(n / 8))`) y número de puentes entre grupos (igual al número de grupos). Los invitados de un mismo grupo tienen índices consecutivos. La dificultad fija el grado medio, como en `random`.
+  - `tree` (en árbol): los enfados forman un árbol aleatorio más unas pocas parejas extra. Para que sigan siendo pocas, la dificultad fija el número de parejas extra, `round((d − 2) · n / 10)` (0 en easy), en lugar del grado medio.
+- Exportar, importar y DIMACS `.col` no cambian: la estructura solo afecta a cómo se genera la boda.
 
 ## Coste en notación O grande
 
@@ -236,6 +268,7 @@ En todo el documento, n = invitados, m = parejas enfadadas, k = mesas. Una peque
 - Comprobar un reparto: O(m), polinómico.
 - Propagación, 2 mesas: O(n + m), polinómico.
 - Retroceso, k mesas: O(k^n) en el peor caso, exponencial.
+- Divide y vencerás, k mesas: O(k^n) en el peor caso, exponencial; no hay cota mejor demostrada en general.
 - Probar todos los repartos: k^n repartos, exponencial.
 
 ### Dónde aparece
@@ -271,6 +304,7 @@ Una sola página con tres zonas.
 - Invitados colocados en círculo, como nodos SVG con su nombre.
 - Color de relleno según la mesa; gris si aún no está sentado. Además del color, cada nodo muestra el número de mesa (no depender solo del color).
 - Parejas enfadadas como líneas finas; en rojo y más gruesas cuando los dos extremos comparten mesa.
+- **Divisiones**: mientras hay una división activa, cada grupo independiente se rodea con un contorno propio, se marca con una letra (A, B, C…) y un trazo distinto, y debajo del salón se listan los grupos y el que se está resolviendo. El invitado puente actual lleva una marca propia (un rombo). No se depende solo del color.
 - **Modo manual**: clic en un invitado lo pasa a la mesa siguiente. El verificador se ejecuta tras cada clic y marca los conflictos. Así se experimenta que comprobar es inmediato y encontrar no.
 
 ### Controles (lateral)
@@ -278,6 +312,7 @@ Una sola página con tres zonas.
 - Invitados `n`: deslizador de 4 a 60.
 - Mesas `k`: 2, 3 o 4.
 - Dificultad: easy / hard / impossible.
+- Estructura: random / clustered / tree.
 - Semilla y botón de nueva boda.
 - Método: propagación (solo 2 mesas) o retroceso; casilla para la heurística.
 - Reproducir, pausa, paso a paso, velocidad, reiniciar.
@@ -292,6 +327,8 @@ Una sola página con tres zonas.
 - Resultado: hay reparto, no hay reparto o límite alcanzado.
 - Texto fijo con el tamaño del espacio de búsqueda: repartos posibles = kⁿ (con BigInt y notación científica si es grande).
 - La cota del método con su aritmética y la regla logarítmica (ver "Coste en notación O grande").
+- Solo para métodos que emiten divisiones: divisiones, mayor grupo resuelto y profundidad de recursión actual (número de grupos independientes anidados abiertos).
+- Debajo, cuando ha habido una división, una línea que explica la ganancia con la aritmética a la vista, p. ej. "3 independent groups of 7, 8 and 9 guests: 3⁷ + 3⁸ + 3⁹ ≈ 2.95 × 10⁴ instead of 3²⁴ ≈ 2.82 × 10¹¹". Se usa la división exterior activa o, si no hay ninguna, la última.
 
 ### Experimento (pestaña o sección inferior)
 
@@ -301,13 +338,14 @@ Una sola página con tres zonas.
 - Dibuja las medianas en una gráfica SVG: eje X = n, eje Y = pasos, con interruptor de escala lineal / logarítmica.
 - En escala logarítmica la curva de 3 mesas debe verse como una recta ascendente y la de 2 mesas casi plana.
 - Se ejecuta en un Web Worker para no bloquear la página; muestra progreso y permite cancelar.
+- El usuario elige qué algoritmos comparar (cualquier par algoritmo y mesas que el algoritmo admita) y la estructura de las bodas. Una serie por algoritmo, cada una con su ajuste y su b. Los valores por defecto reproducen la gráfica de siempre: propagación con 2 mesas y retroceso con 3, bodas `random`.
 - **Ejecuciones que alcanzan el límite de pasos**: cuentan en la mediana con el valor del límite (cota inferior). Si la propia mediana depende de una ejecución cortada, el punto se dibuja hueco y ese tamaño no entra en el ajuste, para no sesgarlo hacia abajo. Cada ajuste indica cuántos tamaños usó y el mayor n incluido; con menos de 4 tamaños válidos no se dibuja ajuste y se explica el motivo.
 
 ## Demo compartible y reproducible
 
 ### Enlace que reproduce el caso
 
-- Todo el estado relevante vive en la URL: `n`, `k`, `difficulty`, `seed`, `algorithm`, `heuristic`, `lang` y, opcionalmente, el límite de pasos (`limit`, solo si no es el de por defecto) y la posición en el registro de eventos (`step`).
+- Todo el estado relevante vive en la URL: `n`, `k`, `difficulty`, `structure` (solo si no es `random`), `seed`, `algorithm`, `heuristic`, `lang` y, opcionalmente, el límite de pasos (`limit`, solo si no es el de por defecto) y la posición en el registro de eventos (`step`).
 - Botón de copiar enlace. Abrir ese enlace en otra máquina muestra exactamente la misma boda y el mismo recorrido.
 - Para bodas importadas (sin semilla), el enlace incluye la boda codificada en el fragmento `#` si cabe en 2.000 caracteres; si no, se avisa de que hay que compartir el archivo.
 
@@ -315,7 +353,7 @@ Una sola página con tres zonas.
 
 - **Boda**: exportar e importar en JSON propio y en **DIMACS `.col`**, el formato estándar de coloración de grafos (`p edge n m` y una línea `e u v` por pareja enfadada, con nodos numerados desde 1). Permite contrastar los casos con solvers externos y cargar instancias de referencia publicadas.
 - **Reparto**: exportar la solución encontrada en JSON.
-- **Experimento**: exportar los resultados en CSV (`n, seed, algorithm, events, undos, ms, result, capped`) e incluir en la cabecera los parámetros usados y la versión de la aplicación. `capped` es `true` cuando la ejecución alcanzó el límite de pasos: sus `events` son una cota inferior, no un recuento terminado.
+- **Experimento**: exportar los resultados en CSV (`n, seed, algorithm, structure, events, undos, splits, ms, result, capped`) e incluir en la cabecera los parámetros usados y la versión de la aplicación. `capped` es `true` cuando la ejecución alcanzó el límite de pasos: sus `events` son una cota inferior, no un recuento terminado.
 
 ### Despliegue estático
 
@@ -356,6 +394,8 @@ Incluir en el README y en un texto breve de la propia página: que un algoritmo 
 13. Todo método muestra su notación y su tipo; los contadores muestran la cota evaluada para la boda actual; el Experimento muestra el crecimiento ajustado de ambas series. Hay tests de `complexity.evaluate` en los algoritmos incluidos y de los dos ajustes.
 14. La interfaz está disponible en inglés y en español: selector EN / ES en la cabecera, `lang` en el enlace compartido, y cambiar de idioma no reinicia nada.
 15. Toda la notación usa superíndices reales y variables en cursiva (kⁿ, 3⁴⁰, 10¹⁹); en ningún texto visible aparece `^`. Hay tests del analizador de notación.
+16. Divide y vencerás da el mismo veredicto que el retroceso en al menos 300 bodas pequeñas aleatorias (k = 2, 3, 4 y las tres estructuras); todo reparto que encuentra pasa `verify`; reproducir sus eventos desde un salón vacío reproduce el reparto devuelto y ninguna rama fallida deja invitados sentados; en una boda formada por grupos disjuntos su número de eventos es como mucho la suma de los de cada grupo por separado más una sobrecarga fija y declarada.
+17. Con `structure` por defecto (`random`) cada semilla produce exactamente la misma boda que antes de añadir estructuras.
 
 ## Entorno: WSL2
 

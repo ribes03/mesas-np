@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { backtracking } from '../algorithms/backtracking'
+import { divideAndConquer } from '../algorithms/divideAndConquer'
+import type { SolverEvent } from '../algorithms/events'
 import { runToEnd } from '../algorithms/runner'
 import { twoTables } from '../algorithms/twoTables'
 import { generateByDifficulty } from '../model/generator'
+import { guestNames } from '../model/generator'
 import { makeWedding } from '../model/types'
 import { Player } from './player'
 
@@ -118,5 +121,73 @@ describe('Player', () => {
       expect(player.logTruncated).toBe(false)
       expect(player.seek(0)).toBe(0)
     })
+  })
+})
+
+describe('Player with divide and conquer events', () => {
+  // Three separate easy weddings side by side: the hall splits at once.
+  const parts = [generateByDifficulty(7, 'hard', 11), generateByDifficulty(5, 'hard', 12), generateByDifficulty(8, 'hard', 13)]
+  const pairs: [number, number][] = []
+  let offset = 0
+  for (const part of parts) {
+    for (const f of part.feuds) pairs.push([f.a + offset, f.b + offset])
+    offset += part.guests.length
+  }
+  const union = makeWedding(guestNames(offset), pairs)
+
+  const splitState = (player: Player) => ({
+    stack: player.splitStack.map((f) => ({ groups: f.groups.map((g) => [...g]), current: f.current })),
+    splits: player.splits,
+    depth: player.depth,
+    largest: player.largestGroupSolved,
+    bridge: player.bridge,
+    last: player.lastSplit,
+    plan: [...player.plan],
+  })
+
+  it('restores the groups and counters when stepping back over split events', () => {
+    const player = new Player(union, 3, divideAndConquer.run(union, 3))
+    const snapshots: ReturnType<typeof splitState>[] = [splitState(player)]
+    while (player.stepForward()) snapshots.push(splitState(player))
+    expect(player.splits).toBeGreaterThan(0)
+    expect(snapshots.some((s) => s.stack.length > 0)).toBe(true)
+    // Walk all the way back, checking every position against the state seen going forward.
+    for (let position = player.total; position >= 0; position--) {
+      player.seek(position)
+      expect(splitState(player)).toEqual(snapshots[position])
+    }
+    // And forward again over the same events.
+    for (let position = 0; position <= player.total; position += 7) {
+      player.seek(position)
+      expect(splitState(player)).toEqual(snapshots[position])
+    }
+  })
+
+  it('ends with no active split and depth 0', () => {
+    const player = new Player(union, 3, divideAndConquer.run(union, 3))
+    player.advance(Infinity)
+    expect(player.splitStack).toEqual([])
+    expect(player.depth).toBe(0)
+    expect(player.lastSplit?.map((g) => g.length).sort()).toEqual([5, 7, 8])
+  })
+
+  it('ignores event types it does not know, in both directions', () => {
+    const events = [
+      { type: 'seat', guest: 0, table: 1 },
+      { type: 'mystery', payload: 42 },
+      { type: 'seat', guest: 1, table: 2 },
+      { type: 'done', result: 'found' },
+    ] as unknown as SolverEvent[]
+    const tiny = makeWedding(['A', 'B'], [[0, 1]])
+    const player = new Player(tiny, 2, events)
+    player.advance(Infinity)
+    expect(player.position).toBe(4)
+    expect([...player.plan]).toEqual([1, 2])
+    expect(player.result).toBe('found')
+    player.seek(1)
+    expect([...player.plan]).toEqual([1, 0])
+    expect(player.stepBack()).toBe(true) // back over the seat
+    player.seek(2)
+    expect(player.lastEvent()).toBeNull() // the unknown event has no decoded form
   })
 })

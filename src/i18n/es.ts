@@ -25,6 +25,9 @@ export const es: Messages = {
   'algorithm.backtracking.name': 'Retroceso',
   'algorithm.backtracking.description':
     'Prueba cada mesa para cada invitado y deshace la elección anterior cuando se atasca. Sirve para cualquier número de mesas, pero puede tardar un tiempo exponencial.',
+  'algorithm.divideAndConquer.name': 'Divide y vencerás',
+  'algorithm.divideAndConquer.description':
+    'Sienta a los invitados forzados, separa el resto en grupos sin enfados entre ellos y resuelve cada grupo por su cuenta; dentro de un grupo prueba todas las mesas para un invitado puente que lo rompa.',
   'algorithm.greedy.name': 'Voraz (plantilla)',
   'algorithm.greedy.description': 'Cada invitado ocupa la primera mesa libre y nunca se mueve. Rápido, pero puede rendirse.',
 
@@ -35,6 +38,8 @@ export const es: Messages = {
   'complexity.backtracking':
     'En el peor caso prueba todas las mesas para todos los invitados, $k × k × … × k = k^n$ combinaciones, antes de poder responder.',
   'complexity.bruteForce': 'Cada uno de los $n$ invitados puede sentarse en cualquiera de las $k$ mesas, así que hay $k^n$ repartos posibles.',
+  'complexity.divideAndConquer':
+    'Para este método no hay demostrada en general una cota mejor que esta en el peor caso; se vuelve rápido cuando la boda se rompe en grupos independientes pequeños, porque sus costes se suman en lugar de multiplicarse.',
   'complexity.greedy': 'Cada invitado mira a sus enemigos una vez y ocupa la primera mesa libre, sin deshacer nunca.',
   'bigO.legend': '$n$ = invitados · $m$ = parejas enfadadas · $k$ = mesas',
   'bigO.polynomial': 'polinómico',

@@ -1,4 +1,5 @@
 import { backtracking } from './backtracking'
+import { divideAndConquer } from './divideAndConquer'
 import type { Algorithm } from './events'
 import { twoTables } from './twoTables'
 
@@ -10,6 +11,7 @@ import { twoTables } from './twoTables'
 export const ALGORITHMS: Algorithm[] = [
   twoTables,
   backtracking,
+  divideAndConquer,
 ]
 
 export function findAlgorithm(id: string): Algorithm | undefined {
