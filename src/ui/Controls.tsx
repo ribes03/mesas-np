@@ -1,0 +1,224 @@
+import type { ReactNode } from 'react'
+
+export interface AlgorithmOption {
+  id: string
+  name: string
+  description: string
+  supported: boolean
+  usesHeuristic: boolean
+}
+
+export interface WeddingSettings {
+  n: number
+  k: number
+  difficulty: 'easy' | 'hard' | 'impossible'
+  seed: number
+  algorithm: string
+  heuristic: boolean
+  stepLimit: number
+}
+
+interface ControlsProps {
+  settings: WeddingSettings
+  /** Set when the wedding was imported; generator settings are then inactive. */
+  importedLabel: string | null
+  minGuests: number
+  maxGuests: number
+  tableChoices: number[]
+  algorithms: AlgorithmOption[]
+  playing: boolean
+  busy: boolean
+  atEnd: boolean
+  canStepBack: boolean
+  speed: number
+  speedLabel: string
+  manualMode: boolean
+  onChange: (patch: Partial<WeddingSettings>) => void
+  onNewWedding: () => void
+  onPlay: () => void
+  onPause: () => void
+  onStep: () => void
+  onStepBack: () => void
+  onReset: () => void
+  onSolve: () => void
+  onSpeed: (speed: number) => void
+  onManualMode: (on: boolean) => void
+  children?: ReactNode
+}
+
+export function Controls(props: ControlsProps) {
+  const { settings, importedLabel, algorithms, playing, busy, manualMode, onChange } = props
+  const current = algorithms.find((a) => a.id === settings.algorithm)
+  const locked = busy || manualMode
+
+  return (
+    <aside className="panel controls" aria-label="Controls">
+      <section>
+        <h2>Wedding</h2>
+        {importedLabel && (
+          <p className="note">
+            Imported: <strong>{importedLabel}</strong>. Change any setting below to go back to a generated wedding.
+          </p>
+        )}
+        <label className="field">
+          <span>
+            Guests <output>{settings.n}</output>
+          </span>
+          <input
+            type="range"
+            min={props.minGuests}
+            max={props.maxGuests}
+            value={settings.n}
+            disabled={busy}
+            onChange={(e) => onChange({ n: Number(e.target.value) })}
+          />
+        </label>
+        <div className="field">
+          <span>Tables</span>
+          <div className="segmented" role="radiogroup" aria-label="Tables">
+            {props.tableChoices.map((k) => (
+              <button
+                key={k}
+                type="button"
+                role="radio"
+                aria-checked={settings.k === k}
+                className={settings.k === k ? 'active' : ''}
+                disabled={busy}
+                onClick={() => onChange({ k })}
+              >
+                {k}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="field">
+          <span>Difficulty</span>
+          <div className="segmented" role="radiogroup" aria-label="Difficulty">
+            {(['easy', 'hard', 'impossible'] as const).map((d) => (
+              <button
+                key={d}
+                type="button"
+                role="radio"
+                aria-checked={!importedLabel && settings.difficulty === d}
+                className={!importedLabel && settings.difficulty === d ? 'active' : ''}
+                disabled={busy}
+                onClick={() => onChange({ difficulty: d })}
+              >
+                {d}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="field field--row">
+          <label>
+            <span>Seed</span>
+            <input
+              type="number"
+              min={0}
+              value={settings.seed}
+              disabled={busy}
+              onChange={(e) => {
+                const seed = Number(e.target.value)
+                if (Number.isInteger(seed) && seed >= 0 && seed < 2 ** 32) onChange({ seed })
+              }}
+            />
+          </label>
+          <button type="button" onClick={props.onNewWedding} disabled={busy}>
+            New wedding
+          </button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Method</h2>
+        <label className="field">
+          <span className="visually-hidden">Method</span>
+          <select
+            value={settings.algorithm}
+            disabled={locked}
+            onChange={(e) => onChange({ algorithm: e.target.value })}
+          >
+            {algorithms.map((a) => (
+              <option key={a.id} value={a.id} disabled={!a.supported}>
+                {a.name}
+                {a.supported ? '' : ` (not for ${settings.k} tables)`}
+              </option>
+            ))}
+          </select>
+        </label>
+        {current && <p className="note">{current.description}</p>}
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={settings.heuristic}
+            disabled={locked || !current?.usesHeuristic}
+            onChange={(e) => onChange({ heuristic: e.target.checked })}
+          />
+          <span>Heuristic: fewest free tables first (DSATUR)</span>
+        </label>
+        <label className="field field--inline">
+          <span>Step limit</span>
+          <input
+            type="number"
+            min={1}
+            step={100000}
+            value={settings.stepLimit}
+            disabled={locked}
+            onChange={(e) => {
+              const stepLimit = Number(e.target.value)
+              if (Number.isInteger(stepLimit) && stepLimit >= 1) onChange({ stepLimit })
+            }}
+          />
+        </label>
+      </section>
+
+      <section>
+        <h2>Playback</h2>
+        <div className="buttons">
+          {playing ? (
+            <button type="button" className="primary" onClick={props.onPause}>
+              Pause
+            </button>
+          ) : (
+            <button type="button" className="primary" onClick={props.onPlay} disabled={props.atEnd || locked}>
+              Play
+            </button>
+          )}
+          <button type="button" onClick={props.onStepBack} disabled={!props.canStepBack || locked}>
+            Step back
+          </button>
+          <button type="button" onClick={props.onStep} disabled={props.atEnd || locked}>
+            Step
+          </button>
+          <button type="button" onClick={props.onReset} disabled={manualMode}>
+            Reset
+          </button>
+        </div>
+        <label className="field">
+          <span>
+            Speed <output>{props.speedLabel}</output>
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            value={props.speed}
+            onChange={(e) => props.onSpeed(Number(e.target.value))}
+          />
+        </label>
+        <button type="button" className="wide" onClick={props.onSolve} disabled={props.atEnd || locked}>
+          Solve without animation
+        </button>
+      </section>
+
+      <section>
+        <h2>Manual mode</h2>
+        <label className="check">
+          <input type="checkbox" checked={manualMode} onChange={(e) => props.onManualMode(e.target.checked)} />
+          <span>Seat guests yourself: click a guest to move them to the next table</span>
+        </label>
+      </section>
+      {props.children}
+    </aside>
+  )
+}

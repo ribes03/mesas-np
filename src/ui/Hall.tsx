@@ -1,0 +1,108 @@
+import { memo } from 'react'
+import type { Feud, SeatingPlan, Wedding } from '../model/types'
+import { tableColor } from './tableColors'
+
+interface HallProps {
+  wedding: Wedding
+  plan: SeatingPlan
+  /** Guest touched by the last event, drawn with a ring. */
+  activeGuest?: number | null
+  /** Feud reported by the last `conflict` event. */
+  conflict?: Feud | null
+  /** In manual mode guests are clickable. */
+  onGuestClick?: (guest: number) => void
+  overlay?: string | null
+}
+
+const SIZE = 640
+const CENTER = SIZE / 2
+
+/** The wedding as a graph: guests on a circle, feuds as lines, fill colour = table. */
+function HallView({ wedding, plan, activeGuest = null, conflict = null, onGuestClick, overlay }: HallProps) {
+  const n = wedding.guests.length
+  const ringRadius = CENTER - 70
+  const nodeRadius = Math.max(4, Math.min(22, ((Math.PI * ringRadius) / Math.max(n, 1)) * 0.75))
+  const showNames = n <= 80
+  const fontSize = Math.max(8, Math.min(13, nodeRadius * 0.9))
+
+  const positions = wedding.guests.map((_, i) => {
+    const angle = (2 * Math.PI * i) / Math.max(n, 1) - Math.PI / 2
+    return { x: CENTER + ringRadius * Math.cos(angle), y: CENTER + ringRadius * Math.sin(angle), angle }
+  })
+
+  const isLastConflict = (f: Feud) => conflict !== null && f.a === conflict.a && f.b === conflict.b
+  const clash = (f: Feud) => plan[f.a] !== 0 && plan[f.a] === plan[f.b]
+
+  return (
+    <div className="hall">
+      <svg
+        viewBox={`0 0 ${SIZE} ${SIZE}`}
+        role="img"
+        aria-label={`Hall with ${n} guests and ${wedding.feuds.length} feuds`}
+      >
+        <g className="feuds">
+          {wedding.feuds.map((f) => {
+            const p = positions[f.a]
+            const q = positions[f.b]
+            const bad = clash(f)
+            return (
+              <line
+                key={`${f.a}-${f.b}`}
+                x1={p.x}
+                y1={p.y}
+                x2={q.x}
+                y2={q.y}
+                className={bad ? 'feud feud--clash' : 'feud'}
+                strokeDasharray={isLastConflict(f) ? '6 4' : undefined}
+              />
+            )
+          })}
+        </g>
+        <g className="guests">
+          {wedding.guests.map((guest, i) => {
+            const { x, y, angle } = positions[i]
+            const table = plan[i]
+            const labelRadius = nodeRadius + 6
+            const lx = x + labelRadius * Math.cos(angle)
+            const ly = y + labelRadius * Math.sin(angle)
+            const cos = Math.cos(angle)
+            const anchor = cos > 0.3 ? 'start' : cos < -0.3 ? 'end' : 'middle'
+            return (
+              <g
+                key={guest.id}
+                className={onGuestClick ? 'guest guest--clickable' : 'guest'}
+                onClick={onGuestClick ? () => onGuestClick(i) : undefined}
+                role={onGuestClick ? 'button' : undefined}
+                aria-label={`${guest.name}: ${table ? `table ${table}` : 'not seated'}`}
+              >
+                {activeGuest === i && <circle cx={x} cy={y} r={nodeRadius + 5} className="guest__ring" />}
+                <circle cx={x} cy={y} r={nodeRadius} fill={tableColor(table)} className="guest__node" />
+                {table !== 0 && nodeRadius >= 7 && (
+                  <text x={x} y={y} className="guest__table" fontSize={nodeRadius * 0.95}>
+                    {table}
+                  </text>
+                )}
+                {showNames && (
+                  <text
+                    x={lx}
+                    y={ly}
+                    textAnchor={anchor}
+                    dominantBaseline="middle"
+                    className="guest__name"
+                    fontSize={fontSize}
+                  >
+                    {guest.name}
+                  </text>
+                )}
+                <title>{`${guest.name}: ${table ? `table ${table}` : 'not seated'}`}</title>
+              </g>
+            )
+          })}
+        </g>
+      </svg>
+      {overlay && <div className="hall__overlay">{overlay}</div>}
+    </div>
+  )
+}
+
+export const Hall = memo(HallView)
