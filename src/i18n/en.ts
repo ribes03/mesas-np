@@ -230,6 +230,8 @@ export const en = {
   'chart.pointCapped': '{series}, $n$ = {n}: median at least {median} steps ({limited} of {runs} runs hit the step limit)',
   'experiment.fitNote':
     'Fits are measured on random hard weddings. Big-O is a worst-case upper bound, so measured counts are normally well below it. Dashed lines show the fits.',
+  'experiment.setup':
+    '{series}: before its first step it computes the eigenvectors once (Jacobi method), median {rotations} rotations per wedding, each $O(n)$ operations. That work is counted here, apart: it is not in the steps, the chart or the fit; the time in the CSV (column ms) does include it.',
   'chart.label': 'Median steps against number of guests',
   'chart.xAxis': 'Guests ($n$)',
   'chart.yAxis': 'Median steps',

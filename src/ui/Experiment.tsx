@@ -4,6 +4,7 @@ import {
   DEFAULT_EXPERIMENT,
   experimentCsv,
   medians,
+  medianSetup,
   MIN_EXPERIMENT_N,
   type ExperimentConfig,
   type ExperimentRow,
@@ -154,6 +155,17 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
         fit,
         fitText,
       }
+    })
+  }, [rows, config, seriesOptions, t, formatNumber])
+
+  // One-off setup work (e.g. the eigendecomposition of spectral ordering), counted apart from steps.
+  const setupLines: string[] = useMemo(() => {
+    if (!config) return []
+    const setups = medianSetup(rows, config.series.length)
+    return config.series.flatMap((s, i) => {
+      if (!(setups[i] > 0)) return []
+      const option = seriesOptions.find((o) => keyOf(o) === keyOf(s))
+      return [t('experiment.setup', { series: option?.label ?? keyOf(s), rotations: formatNumber(setups[i]) })]
     })
   }, [rows, config, seriesOptions, t, formatNumber])
 
@@ -354,6 +366,15 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
                 ))}
               </ul>
               <p className="note">{t('experiment.fitNote')}</p>
+              {setupLines.length > 0 && (
+                <ul className="fits fits--setup">
+                  {setupLines.map((line) => (
+                    <li key={line}>
+                      <RichText text={line} />
+                    </li>
+                  ))}
+                </ul>
+              )}
             </>
           )}
           {anyCapped && (

@@ -229,6 +229,8 @@ export const es: Messages = {
   'chart.pointCapped': '{series}, $n$ = {n}: mediana de al menos {median} pasos ({limited} de {runs} ejecuciones alcanzaron el límite)',
   'experiment.fitNote':
     'Los ajustes se miden sobre bodas difíciles aleatorias. La O grande es una cota superior del peor caso, así que los recuentos medidos suelen quedar muy por debajo. Las líneas discontinuas muestran los ajustes.',
+  'experiment.setup':
+    '{series}: antes de su primer paso calcula una vez los autovectores (método de Jacobi), mediana de {rotations} rotaciones por boda, cada una de $O(n)$ operaciones. Ese trabajo se cuenta aquí, aparte: no está en los pasos, ni en la gráfica, ni en el ajuste; el tiempo del CSV (columna ms) sí lo incluye.',
   'chart.label': 'Mediana de pasos frente al número de invitados',
   'chart.xAxis': 'Invitados ($n$)',
   'chart.yAxis': 'Mediana de pasos',

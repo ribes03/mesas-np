@@ -33,6 +33,11 @@ export interface ExperimentRow {
   result: SolverResult
   /** `split` events (divide and conquer only). */
   splits: number
+  /**
+   * One-off work before the first step, from the algorithm's `setupCost` (Jacobi rotations for
+   * spectral ordering; 0 for the others). Never part of `events`, so never part of the fits.
+   */
+  setup: number
 }
 
 export const DEFAULT_EXPERIMENT: Omit<ExperimentConfig, 'series'> = {
@@ -89,10 +94,12 @@ export function* runExperiment(
       const seed = config.baseSeed + i
       const wedding = generateWedding({ n, averageDegree: config.averageDegree, seed, structure: config.structure })
       for (let s = 0; s < config.series.length; s++) {
+        // `ms` includes any setup the run does (e.g. the eigendecomposition); `events` never does.
         const summary = runToEnd(algorithms[s], wedding, config.series[s].k, {
           heuristic: config.heuristic,
           stepLimit: config.stepLimit,
         })
+        const setup = algorithms[s].setupCost?.(wedding) ?? 0
         yield {
           n,
           seed,
@@ -100,6 +107,7 @@ export function* runExperiment(
           events: summary.events,
           undos: summary.undos,
           splits: summary.splits,
+          setup,
           ms: summary.ms,
           result: summary.result,
         }
@@ -170,7 +178,8 @@ export function experimentCsv(rows: ExperimentRow[], config: ExperimentConfig, v
     `# average feuds per guest: ${config.averageDegree} (hard); structure: ${config.structure}; heuristic: ${config.heuristic}; step limit: ${config.stepLimit}`,
     `# series: ${config.series.map(seriesLabel).join('; ')}`,
     `# capped=true: the run hit the step limit, so its events are a lower bound, not a finished count`,
-    'n,seed,algorithm,structure,events,undos,splits,ms,result,capped',
+    `# setup: one-off work before the first step (Jacobi rotations of the eigendecomposition, each O(n) operations; 0 for methods without setup); not included in events; ms includes its time`,
+    'n,seed,algorithm,structure,events,undos,splits,setup,ms,result,capped',
     ...rows.map((r) =>
       [
         r.n,
@@ -180,6 +189,7 @@ export function experimentCsv(rows: ExperimentRow[], config: ExperimentConfig, v
         r.events,
         r.undos,
         r.splits,
+        r.setup,
         r.ms.toFixed(3),
         r.result,
         r.result === 'limit',
@@ -187,4 +197,9 @@ export function experimentCsv(rows: ExperimentRow[], config: ExperimentConfig, v
     ),
   ]
   return lines.join('\n') + '\n'
+}
+
+/** Median setup work per series (0 for series whose algorithm has no setup). */
+export function medianSetup(rows: ExperimentRow[], seriesCount: number): number[] {
+  return Array.from({ length: seriesCount }, (_, s) => median(rows.filter((r) => r.series === s).map((r) => r.setup)) || 0)
 }

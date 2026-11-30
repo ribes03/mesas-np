@@ -8,6 +8,7 @@ import {
   experimentSizes,
   median,
   medians,
+  medianSetup,
   runExperiment,
   totalRuns,
   type ExperimentConfig,
@@ -63,8 +64,8 @@ describe('experiment', () => {
     const csv = experimentCsv(rows, config, '1.2.3').trim().split('\n')
     expect(csv[1]).toBe('# app version: 1.2.3')
     const header = csv.findIndex((l) => !l.startsWith('#'))
-    expect(csv[header]).toBe('n,seed,algorithm,structure,events,undos,splits,ms,result,capped')
-    expect(csv[header + 1]).toMatch(/^6,1,propagation k=2,random,\d+,0,0,[\d.]+,(found|none),false$/)
+    expect(csv[header]).toBe('n,seed,algorithm,structure,events,undos,splits,setup,ms,result,capped')
+    expect(csv[header + 1]).toMatch(/^6,1,propagation k=2,random,\d+,0,0,0,[\d.]+,(found|none),false$/)
     expect(csv).toHaveLength(header + 1 + rows.length)
   })
 
@@ -112,6 +113,28 @@ describe('experiment', () => {
     expect(series).toContainEqual({ algorithmId: 'propagation', k: 2 })
     expect(series).toContainEqual({ algorithmId: 'backtracking', k: 3 })
     expect(series.some((s) => s.algorithmId === 'divideAndConquer')).toBe(false)
+  })
+
+  it('counts the eigendecomposition of spectral ordering apart from its steps', () => {
+    const spectral: ExperimentConfig = {
+      ...config,
+      maxN: 12,
+      samples: 2,
+      series: [
+        { algorithmId: 'backtracking', k: 3 },
+        { algorithmId: 'spectralOrdering', k: 3 },
+      ],
+    }
+    const rows = [...runExperiment(spectral, findAlgorithm)]
+    expect(rows.filter((r) => r.series === 0).every((r) => r.setup === 0)).toBe(true)
+    expect(rows.filter((r) => r.series === 1).every((r) => r.setup > 0)).toBe(true)
+    // Steps are seat/unseat events only: the same counting as plain backtracking.
+    for (const r of rows.filter((r) => r.series === 1)) expect(r.events).toBeGreaterThanOrEqual(r.n)
+    const [plain, ordered] = medianSetup(rows, 2)
+    expect(plain).toBe(0)
+    expect(ordered).toBeGreaterThan(0)
+    expect(experimentCsv(rows, spectral, '1.0.0')).toContain('# setup: one-off work')
+    expect(defaultSeries(ALGORITHMS).some((s) => s.algorithmId === 'spectralOrdering')).toBe(false)
   })
 
   it('rejects series an algorithm cannot run', () => {
