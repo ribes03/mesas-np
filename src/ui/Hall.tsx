@@ -40,6 +40,11 @@ interface HallProps {
   bridge?: number
   /** Colour guests by the spectral cut or by heat instead of by table. */
   paint?: HallPaint | null
+  /**
+   * Gradient flow: every guest's distribution over the k tables (guest g, table t at g * k + t,
+   * 0..255). Drawn as a k-slice disc that becomes a solid table colour as the argmax dominates.
+   */
+  distributions?: { k: number; values: Uint8Array } | null
 }
 
 /** Each group gets its own stroke pattern, so groups differ without relying on colour. */
@@ -61,6 +66,7 @@ function HallView({
   bridge = -1,
   nestedSplits = 0,
   paint = null,
+  distributions = null,
 }: HallProps) {
   const { t, formatNumber } = useI18n()
   const n = wedding.guests.length
@@ -93,6 +99,25 @@ function HallView({
         return `${CENTER + inner * Math.cos(angle)},${CENTER + inner * Math.sin(angle)}`
       })
       .join(' ')
+  }
+
+  /** Slices (table, share) of a guest's distribution, largest first; null when one table holds ≥ 98 %. */
+  const slicesOf = (i: number): { table: number; share: number }[] | null => {
+    if (!distributions || paint) return null
+    const { k, values } = distributions
+    let total = 0
+    for (let t = 0; t < k; t++) total += values[i * k + t]
+    if (total === 0) return null
+    const slices = Array.from({ length: k }, (_, t) => ({ table: t + 1, share: values[i * k + t] / total }))
+    if (Math.max(...slices.map((s) => s.share)) >= 0.98) return null
+    return slices.filter((s) => s.share > 0.005)
+  }
+  const shareOf = (i: number, table: number) => {
+    if (!distributions || table <= 0) return null
+    const { k, values } = distributions
+    let total = 0
+    for (let t = 0; t < k; t++) total += values[i * k + t]
+    return total ? values[i * k + table - 1] / total : null
   }
 
   const isLastConflict = (f: Feud) => conflict !== null && f.a === conflict.a && f.b === conflict.b
@@ -188,7 +213,12 @@ function HallView({
               ? t('hall.guestAtTable', { name: names[i], table })
               : t('hall.guestUnseated', { name: names[i] })
             const { fill, mark, ink } = look(i, table)
+            const slices = slicesOf(i)
+            const share = shareOf(i, table)
             const label =
+              share !== null && !paint
+                ? `${tableLabel} · ${t('hall.flowShare', { percent: formatNumber(share * 100) })}`
+                :
               paint?.kind === 'cut'
                 ? `${tableLabel} · ${t('hall.cutSide', { name: names[i], side: SIGN[Math.sign(paint.sides[i]) + 1] })}`
                 : paint?.kind === 'heat'
@@ -229,7 +259,16 @@ function HallView({
                 {paint?.kind === 'heat' && paint.source === i && (
                   <circle cx={x} cy={y} r={nodeRadius + 7} className="guest__source" />
                 )}
-                <circle cx={x} cy={y} r={nodeRadius} style={{ fill }} className="guest__node" />
+                {slices ? (
+                  <g className="guest__pie">
+                    {pieSlices(x, y, nodeRadius, slices).map((slice) => (
+                      <path key={slice.table} d={slice.d} style={{ fill: tableColor(slice.table) }} />
+                    ))}
+                    <circle cx={x} cy={y} r={nodeRadius} className="guest__pie-rim" />
+                  </g>
+                ) : (
+                  <circle cx={x} cy={y} r={nodeRadius} style={{ fill }} className="guest__node" />
+                )}
                 {!paint && table === 0 && groupOf[i] >= 0 && nodeRadius >= 7 && (
                   <text x={x} y={y} className="guest__letter" fontSize={nodeRadius * 0.9}>
                     {groupLetter(groupOf[i])}
@@ -239,9 +278,9 @@ function HallView({
                   <text
                     x={x}
                     y={y}
-                    className="guest__table"
+                    className={slices ? 'guest__table guest__table--halo' : 'guest__table'}
                     fontSize={nodeRadius * (mark.length > 2 ? 0.62 : 0.95)}
-                    style={{ fill: ink }}
+                    style={{ fill: slices ? 'var(--ink)' : ink }}
                   >
                     {mark}
                   </text>
@@ -295,6 +334,22 @@ function HallView({
       )}
     </figure>
   )
+}
+
+/** SVG paths of a pie: one slice per table, clockwise from the top, sized by share. */
+function pieSlices(cx: number, cy: number, r: number, slices: { table: number; share: number }[]) {
+  let angle = -Math.PI / 2
+  return slices.map(({ table, share }) => {
+    const start = angle
+    const end = angle + share * 2 * Math.PI
+    angle = end
+    const large = end - start > Math.PI ? 1 : 0
+    const x1 = cx + r * Math.cos(start)
+    const y1 = cy + r * Math.sin(start)
+    const x2 = cx + r * Math.cos(end)
+    const y2 = cy + r * Math.sin(end)
+    return { table, d: `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${large} 1 ${x2} ${y2} Z` }
+  })
 }
 
 export const Hall = memo(HallView)

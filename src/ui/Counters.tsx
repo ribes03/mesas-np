@@ -32,6 +32,14 @@ interface CountersProps {
   division?: { splits: number; largestGroup: number; depth: number } | null
   /** Translated rich text explaining the gain of the latest split, or null. */
   gain?: string | null
+  /** Gradient flow: energy, conflicts of the hard plan, integration steps, whether it stopped. */
+  flow?: { energy: number | null; conflicts: number | null; iterations: number; state: 'moving' | 'converged' | 'found' | 'limit' } | null
+  showDistributions?: boolean
+  onShowDistributions?: (on: boolean) => void
+  /** Open the heat diffusion of the spectral view (the other continuous tool). */
+  onOpenHeat?: () => void
+  /** Re-run this wedding with an exact method (offered when the result is stuck). */
+  onCrossCheck?: () => void
   /** Shown in red when an algorithm's answer fails the independent check. */
   error: string | null
   formatBig: (value: bigint) => string
@@ -87,10 +95,58 @@ export function Counters(props: CountersProps) {
           <RichText text={props.gain} />
         </p>
       )}
+      {props.flow && (
+        <div className="flow">
+          <dl className="counters__division">
+            <div>
+              <dt>
+                <RichText text={t('flow.energy')} />
+              </dt>
+              <dd>{props.flow.energy === null ? '—' : formatNumber(props.flow.energy, 4)}</dd>
+            </div>
+            <div>
+              <dt>{t('flow.conflicts')}</dt>
+              <dd>{props.flow.conflicts === null ? '—' : formatNumber(props.flow.conflicts)}</dd>
+            </div>
+            <div>
+              <dt>{t('flow.iterations')}</dt>
+              <dd>{formatNumber(props.flow.iterations)}</dd>
+            </div>
+            <div>
+              <dt>{t('flow.state')}</dt>
+              <dd>{t(`flow.${props.flow.state}`)}</dd>
+            </div>
+          </dl>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={props.showDistributions ?? true}
+              onChange={(e) => props.onShowDistributions?.(e.target.checked)}
+            />
+            <span>{t('flow.showDistributions')}</span>
+          </label>
+          <p className="gain">
+            <RichText text={t('flow.caption')} />{' '}
+            <button type="button" className="link-button" onClick={props.onOpenHeat}>
+              {t('flow.openHeat')}
+            </button>
+          </p>
+        </div>
+      )}
       <Bound bound={props.bound} steps={props.steps} formatBig={props.formatBig} />
       <p className={`result result--${props.result ?? 'pending'}`} role="status">
         {props.result ? t(`result.${props.result}`) : t('counters.noResult')}
       </p>
+      {props.result === 'stuck' && (
+        <p className="note note--warning" role="note">
+          <RichText text={t('flow.stuckNote')} />{' '}
+          {props.onCrossCheck && (
+            <button type="button" className="link-button" onClick={props.onCrossCheck}>
+              {t('flow.crossCheck')}
+            </button>
+          )}
+        </p>
+      )}
       {props.error && (
         <p className="error" role="alert">
           {props.error}

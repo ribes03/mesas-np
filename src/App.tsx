@@ -7,6 +7,7 @@ import {
   VERIFY_COMPLEXITY,
 } from './algorithms/complexity'
 import { chromaticNumber } from './algorithms/chromatic'
+import { MAX_STEP_SIZE, MIN_STEP_SIZE } from './algorithms/gradientFlow'
 import { ALGORITHMS, defaultAlgorithmFor, findAlgorithm } from './algorithms/registry'
 import { isComplete, isValidSeatingPlan, verify } from './algorithms/verify'
 import { defaultSeries } from './experiment/runExperiment'
@@ -163,8 +164,8 @@ export default function App() {
   const i18n = useMemo(() => createI18n(language), [language])
   const { t, formatNumber, locale } = i18n
   const [settings, setSettings] = useState<WeddingSettings>(() => {
-    const { n, k, difficulty, structure, seed, algorithm, heuristic, stepLimit } = initialUrl.state
-    return { n, k, difficulty, structure, seed, algorithm, heuristic, stepLimit }
+    const { n, k, difficulty, structure, seed, algorithm, heuristic, stepLimit, stepSize } = initialUrl.state
+    return { n, k, difficulty, structure, seed, algorithm, heuristic, stepLimit, stepSize }
   })
   // `fileName` is null when the wedding came from a link.
   const [imported, setImported] = useState<{ wedding: Wedding; fileName: string | null } | null>(() =>
@@ -188,6 +189,7 @@ export default function App() {
   })
   const [, rerender] = useReducer((x: number) => x + 1, 0)
   const [spectralOpen, setSpectralOpen] = useState(initialUrl.state.spectral)
+  const [showDistributions, setShowDistributions] = useState(true)
   const [colouring, setColouring] = useState<HallColor>(initialUrl.state.color)
   // Heat diffusion: a unit of heat on one guest, and the time t (opt-in, never autoplays).
   const [heat, setHeat] = useState<{ wedding: Wedding | null; source: number | null; t: number }>(() => ({
@@ -201,7 +203,7 @@ export default function App() {
     heatTimeRef.current = heat.t
   }, [heat.t])
 
-  const { n, k, difficulty, structure, seed, heuristic, stepLimit } = settings
+  const { n, k, difficulty, structure, seed, heuristic, stepLimit, stepSize } = settings
   const importedWedding = imported?.wedding ?? null
   const wedding = useMemo(
     () => importedWedding ?? generateByDifficulty(n, difficulty, seed, structure),
@@ -235,11 +237,11 @@ export default function App() {
 
   const session: Session = useMemo(
     () => ({
-      player: new Player(wedding, k, algorithm.run(wedding, k, { heuristic, stepLimit })),
+      player: new Player(wedding, k, algorithm.run(wedding, k, { heuristic, stepLimit, stepSize })),
       elapsedMs: 0,
       runId, // a new runId restarts the same run from scratch (Reset)
     }),
-    [wedding, k, algorithm, heuristic, stepLimit, runId],
+    [wedding, k, algorithm, heuristic, stepLimit, stepSize, runId],
   )
   const player = session.player
 
@@ -422,6 +424,8 @@ export default function App() {
     description: t(a.descriptionKey),
     supported: a.supports(k),
     usesHeuristic: a.usesHeuristic ?? false,
+    usesStepSize: a.usesStepSize ?? false,
+    oneSided: a.oneSided ?? false,
     notation: isProven(a.complexity) ? a.complexity.notation : t('bigO.noProvenBound'),
     kind: a.complexity.kind,
     explanation: t(a.complexity.explanationKey),
@@ -609,6 +613,7 @@ export default function App() {
             minGuests={MIN_GUESTS}
             guestsNote={guestsNote}
             maxStepLimit={MAX_STEP_LIMIT}
+            stepSizeRange={{ min: MIN_STEP_SIZE, max: MAX_STEP_SIZE }}
             maxGuests={MAX_GUESTS}
             tableChoices={TABLE_CHOICES}
             algorithms={algorithmOptions}
@@ -671,6 +676,9 @@ export default function App() {
             nestedSplits={manualMode ? 0 : Math.max(0, player.splitStack.length - 1)}
             bridge={manualMode || !algorithm.emitsSplits || player.atEnd ? -1 : player.bridge}
               paint={paint}
+              distributions={
+                !manualMode && showDistributions && player.flow ? { k, values: player.flow.distribution } : null
+              }
             />
             {manualMode ? (
               <section className="panel manual" aria-label={t('manual.title')}>
@@ -755,6 +763,37 @@ export default function App() {
               ? describeGain(player.splitStack[0]?.groups ?? player.lastSplit!, k, i18n)
               : null
           }
+            flow={
+              algorithm.oneSided
+                ? {
+                    energy: player.flow?.energy ?? null,
+                    conflicts: player.flow?.conflicts ?? null,
+                    iterations: player.iterations,
+                    state:
+                      player.convergedConflicts !== null
+                        ? 'converged'
+                        : player.result === 'found'
+                          ? 'found'
+                          : player.result === 'limit'
+                            ? 'limit'
+                            : 'moving',
+                  }
+                : null
+            }
+            showDistributions={showDistributions}
+            onShowDistributions={setShowDistributions}
+            onOpenHeat={() => {
+              setManualMode(false)
+              setSpectralOpen(true)
+              setColouring('heat')
+              requestAnimationFrame(() =>
+                document.querySelector('.spectral')?.scrollIntoView({
+                  behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+                  block: 'start',
+                }),
+              )
+            }}
+            onCrossCheck={() => changeSettings({ algorithm: 'backtracking', heuristic: true })}
             error={error}
           />
         </main>

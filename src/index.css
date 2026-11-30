@@ -967,6 +967,46 @@ h2.subhead {
   white-space: normal;
 }
 
+/* Gradient flow: undecided guests are pies of table colours; the argmax number keeps a sheet
+   halo so it reads over any slice. */
+.guest__pie-rim {
+  fill: none;
+  stroke: var(--sheet);
+  stroke-width: 2;
+}
+
+.guest__table--halo {
+  paint-order: stroke;
+  stroke: var(--sheet);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.note--warning {
+  color: var(--ochre);
+}
+
+.link-button {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--ruling);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  font: inherit;
+}
+
+.link-button:hover {
+  color: var(--ink);
+  background: none;
+}
+
+.flow .check {
+  margin-top: 0.5rem;
+  font-size: var(--text-sm);
+}
+
 /* ---------- Timeline and manual mode ---------- */
 
 .timeline {

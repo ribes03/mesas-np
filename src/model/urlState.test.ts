@@ -70,6 +70,15 @@ describe('URL state', () => {
     expect(parseUrlState('?color=heat&heat=999&heatTime=-1', '').state).toMatchObject({ heatSource: null, heatTime: 0 })
   })
 
+  it('carries the step size dt only when it is not the default', () => {
+    expect(serializeUrlState(DEFAULT_STATE).search).not.toContain('dt=')
+    const { search } = serializeUrlState({ ...DEFAULT_STATE, stepSize: 1.5 })
+    expect(search).toContain('dt=1.5')
+    expect(parseUrlState(search, '').state.stepSize).toBe(1.5)
+    expect(parseUrlState('?dt=0', '').state.stepSize).toBe(DEFAULT_STATE.stepSize)
+    expect(parseUrlState('?dt=abc', '').state.stepSize).toBe(DEFAULT_STATE.stepSize)
+  })
+
   it('ignores invalid values', () => {
     const { state } = parseUrlState('?n=999&k=7&difficulty=nope&seed=-1&step=x&lang=fr', '')
     expect(state.lang).toBeNull()

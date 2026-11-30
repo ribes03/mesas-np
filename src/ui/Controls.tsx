@@ -10,6 +10,10 @@ export interface AlgorithmOption {
   description: string
   supported: boolean
   usesHeuristic: boolean
+  /** Whether the integration step dt applies (continuous methods). */
+  usesStepSize: boolean
+  /** May end "stuck": only a verified plan from it can be trusted. */
+  oneSided: boolean
   /** Big-O notation, e.g. "O(n + m)", or the translated "no proven bound". */
   notation: string
   kind: 'polynomial' | 'exponential'
@@ -26,6 +30,8 @@ export interface WeddingSettings {
   algorithm: string
   heuristic: boolean
   stepLimit: number
+  /** Integration step dt of continuous methods. */
+  stepSize: number
 }
 
 interface ControlsProps {
@@ -35,6 +41,8 @@ interface ControlsProps {
   minGuests: number
   maxGuests: number
   maxStepLimit: number
+  /** Allowed range for dt. */
+  stepSizeRange: { min: number; max: number }
   /** How the bounds change after the guest count changed, if it just did. */
   guestsNote: string | null
   tableChoices: number[]
@@ -250,6 +258,11 @@ export function Controls(props: ControlsProps) {
               <RichText text={current.explanation} />
             </p>
             <p className="note">{current.description}</p>
+            {current.oneSided && (
+              <p className="note note--warning">
+                <RichText text={t('flow.trustOnlyFound')} />
+              </p>
+            )}
           </div>
         )}
         <label className="check">
@@ -261,6 +274,32 @@ export function Controls(props: ControlsProps) {
           />
           <span>{t('controls.heuristic')}</span>
         </label>
+        {current?.usesStepSize && (
+          <label className="field field--inline">
+            <span>
+              <RichText text={t('controls.stepSize')} />
+            </span>
+            <input
+              type="number"
+              min={props.stepSizeRange.min}
+              max={props.stepSizeRange.max}
+              step={0.05}
+              value={settings.stepSize}
+              disabled={locked}
+              aria-label={t('controls.stepSizeLabel')}
+              onChange={(e) => {
+                const stepSize = Number(e.target.value)
+                if (
+                  Number.isFinite(stepSize) &&
+                  stepSize >= props.stepSizeRange.min &&
+                  stepSize <= props.stepSizeRange.max
+                ) {
+                  onChange({ stepSize })
+                }
+              }}
+            />
+          </label>
+        )}
         <label className="field field--inline">
           <span>{t('controls.stepLimit')}</span>
           <input
