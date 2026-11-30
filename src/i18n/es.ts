@@ -238,6 +238,7 @@ export const es: Messages = {
 
   // Vista espectral
   'spectral.title': 'Vista espectral',
+  'spectral.tooLarge': 'Esta boda es demasiado grande para la vista espectral (como mucho {limit} invitados).',
   'spectral.components': 'Componentes conexas',
   'spectral.componentsValue': '{count} (multiplicidad del autovalor 0 de la Laplaciana $L = D − A$)',
   'spectral.fiedler': 'Valor de Fiedler',

@@ -1,4 +1,4 @@
-import { fiedlerOrder, spectrumOf } from '../model/spectral'
+import { fiedlerOrder, spectrumAvailable, spectrumOf } from '../model/spectral'
 import { backtrackingRun } from './backtracking'
 import type { Algorithm } from './events'
 
@@ -9,6 +9,7 @@ import type { Algorithm } from './events'
  * Same search, events, symmetry breaking and step limit as backtracking; the heuristic switch
  * still turns DSATUR on (the spectral order then only breaks ties). The eigendecomposition is
  * computed once before the first event; it is not a step, and `setupCost` reports it apart.
+ * Above SPECTRAL_MAX_GUESTS guests no eigendecomposition is done and the order is the index order.
  */
 export const spectralOrdering: Algorithm = {
   id: 'spectralOrdering',
@@ -23,6 +24,6 @@ export const spectralOrdering: Algorithm = {
     explanationKey: 'complexity.spectralOrdering',
     evaluate: (n, _m, k) => BigInt(k) ** BigInt(n),
   },
-  setupCost: (wedding) => spectrumOf(wedding).rotations,
+  setupCost: (wedding) => (spectrumAvailable(wedding) ? spectrumOf(wedding).rotations : 0),
   run: (wedding, k, options) => backtrackingRun(wedding, k, options, fiedlerOrder(wedding)),
 }

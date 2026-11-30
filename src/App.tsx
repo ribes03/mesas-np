@@ -26,7 +26,7 @@ import { parseWeddingFile, seatingPlanToJson, weddingToDimacs, weddingToJson } f
 import { generateByDifficulty } from './model/generator'
 import { randomSeed } from './model/random'
 import { formatBigCount, searchSpaceSize } from './model/searchSpace'
-import { cutSides, spectrumOf } from './model/spectral'
+import { cutSides, SPECTRAL_MAX_GUESTS, spectrumAvailable, spectrumOf } from './model/spectral'
 import { UNSEATED, type Wedding } from './model/types'
 import {
   MAX_GUESTS,
@@ -406,8 +406,16 @@ export default function App() {
   }
 
   // Spectral view: computed only while the panel is open (polynomial, a few milliseconds).
-  const spectrum = useMemo(() => (spectralOpen ? spectrumOf(wedding) : null), [spectralOpen, wedding])
-  const chromatic = useMemo(() => (spectralOpen ? chromaticNumber(wedding) : null), [spectralOpen, wedding])
+  // Large imported weddings are refused (Jacobi is O(n³) per sweep): see SPECTRAL_MAX_GUESTS.
+  const spectralFits = spectrumAvailable(wedding)
+  const spectrum = useMemo(
+    () => (spectralOpen && spectralFits ? spectrumOf(wedding) : null),
+    [spectralOpen, spectralFits, wedding],
+  )
+  const chromatic = useMemo(
+    () => (spectralOpen && spectralFits ? chromaticNumber(wedding) : null),
+    [spectralOpen, spectralFits, wedding],
+  )
   const sides = useMemo(() => (spectrum?.fiedlerVector ? cutSides(spectrum.fiedlerVector) : null), [spectrum])
   const spectralSummary: SpectralSummary | null = spectrum && {
     guests,
@@ -602,6 +610,7 @@ export default function App() {
               open={spectralOpen}
               onToggle={setSpectralOpen}
               summary={spectralSummary}
+              tooLarge={spectralFits ? null : SPECTRAL_MAX_GUESTS}
               k={k}
               colouring={colouring}
               onColouring={setColouring}

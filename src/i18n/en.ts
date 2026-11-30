@@ -239,6 +239,7 @@ export const en = {
 
   // Spectral view
   'spectral.title': 'Spectral view',
+  'spectral.tooLarge': 'This wedding is too large for the spectral view (at most {limit} guests).',
   'spectral.components': 'Connected components',
   'spectral.componentsValue': '{count} (multiplicity of eigenvalue 0 of the Laplacian $L = D − A$)',
   'spectral.fiedler': 'Fiedler value',

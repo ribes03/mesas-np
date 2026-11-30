@@ -26,6 +26,8 @@ interface SpectralPanelProps {
   open: boolean
   onToggle: (open: boolean) => void
   summary: SpectralSummary | null
+  /** The guest limit, when this wedding is too large for the spectral tools; null otherwise. */
+  tooLarge?: number | null
   k: number
   colouring: HallColor
   onColouring: (colouring: HallColor) => void
@@ -43,6 +45,7 @@ export function SpectralPanel({
   open,
   onToggle,
   summary,
+  tooLarge = null,
   k,
   colouring,
   onColouring,
@@ -56,6 +59,9 @@ export function SpectralPanel({
       <summary>
         <h2>{t('spectral.title')}</h2>
       </summary>
+      {open && tooLarge !== null && (
+        <p className="note">{t('spectral.tooLarge', { limit: formatNumber(tooLarge) })}</p>
+      )}
       {open && summary && (
         <>
           <dl className="spectral__facts">

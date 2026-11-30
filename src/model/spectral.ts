@@ -166,11 +166,22 @@ export interface Spectrum {
 
 const cache = new WeakMap<Wedding, Spectrum>()
 
+/**
+ * Largest wedding the spectral tools handle. Jacobi costs O(n³) per sweep, and an imported
+ * wedding (or one in a link) can have thousands of guests; above this size nothing is computed.
+ */
+export const SPECTRAL_MAX_GUESTS = 120
+
+export function spectrumAvailable(wedding: Wedding): boolean {
+  return wedding.guests.length <= SPECTRAL_MAX_GUESTS
+}
+
 /** The spectrum of a wedding's feud graph. Cached per wedding object. */
 export function spectrumOf(wedding: Wedding): Spectrum {
   const cached = cache.get(wedding)
   if (cached) return cached
   const n = wedding.guests.length
+  if (n > SPECTRAL_MAX_GUESTS) throw new Error(`Spectral tools handle at most ${SPECTRAL_MAX_GUESTS} guests`)
   const laplacian = jacobiEigen(laplacianMatrix(wedding), n)
   const adjacency = jacobiEigen(adjacencyMatrix(wedding), n)
   let components = 0
@@ -226,8 +237,10 @@ export function cutSides(vector: Float64Array): Int8Array {
  */
 export function fiedlerOrder(wedding: Wedding): number[] {
   const n = wedding.guests.length
-  const vector = spectrumOf(wedding).fiedlerVector
   const order = Array.from({ length: n }, (_, i) => i)
+  // Too large for the eigensolver: plain index order (spectral ordering is then backtracking).
+  if (!spectrumAvailable(wedding)) return order
+  const vector = spectrumOf(wedding).fiedlerVector
   if (!vector) return order
   // Round so that numerically equal entries tie and fall back to the index.
   const key = Array.from(vector, (x) => Math.round(x * 1e9))
@@ -285,7 +298,7 @@ export function connectedComponents(wedding: Wedding): number[][] {
 export function componentFiedler(wedding: Wedding, members: number[]): { value: number; vector: Float64Array } | null {
   const n = wedding.guests.length
   const size = members.length
-  if (size < 2) return null
+  if (size < 2 || size > SPECTRAL_MAX_GUESTS) return null
   const local = new Map(members.map((g, i) => [g, i]))
   const m = new Float64Array(size * size)
   for (const { a, b } of wedding.feuds) {

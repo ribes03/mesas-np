@@ -11,6 +11,8 @@ import {
   hoffmanBound,
   jacobiEigen,
   laplacianMatrix,
+  SPECTRAL_MAX_GUESTS,
+  spectrumAvailable,
   spectrumOf,
 } from './spectral'
 import { makeWedding, type Wedding } from './types'
@@ -127,6 +129,14 @@ describe('spectrum', () => {
     for (let n = 2; n <= 12; n++) expect(spectrumOf(complete(n)).hoffman).toBe(n)
     expect(spectrumOf(cycle(5)).hoffman).toBe(3)
     expect(spectrumOf(cycle(8)).hoffman).toBe(2)
+  })
+
+  it('refuses weddings too large for the eigensolver instead of freezing the page', () => {
+    const big = makeWedding(names(SPECTRAL_MAX_GUESTS + 1), [[0, 1]])
+    expect(spectrumAvailable(big)).toBe(false)
+    expect(() => spectrumOf(big)).toThrow()
+    expect(fiedlerOrder(big)).toEqual(Array.from({ length: SPECTRAL_MAX_GUESTS + 1 }, (_, i) => i))
+    expect(chromaticNumber(generateWedding({ n: 60, averageDegree: 7, seed: 1 }), 50)).toBeNull()
   })
 
   it('guards degenerate graphs', () => {
