@@ -10,16 +10,22 @@ import { DEFAULT_STEP_LIMIT, type Algorithm, type RunOptions, type SolverEvent }
  * (tables are interchangeable, so this removes symmetric duplicates).
  *
  * Written iteratively so that each event costs O(1) generator overhead.
+ *
+ * `order` (a permutation of the guests) replaces index order: without the heuristic guests are
+ * decided in that order; with it, DSATUR ties are broken by position in `order`. Variants such
+ * as spectral ordering reuse this search by passing their own order.
  */
 export function* backtrackingRun(
   wedding: Wedding,
   k: number,
   options: RunOptions = {},
+  order?: readonly number[],
 ): Generator<SolverEvent> {
   const n = wedding.guests.length
   const limit = options.stepLimit ?? DEFAULT_STEP_LIMIT
   const heuristic = options.heuristic ?? false
   const adjacency = buildAdjacency(wedding)
+  const sequence = order ?? Array.from({ length: n }, (_, i) => i)
 
   const plan = new Int32Array(n) // 0 = unseated
   // blocked[g * (k + 1) + t] = number of seated enemies of g at table t
@@ -43,12 +49,12 @@ export function* backtrackingRun(
       if (--blocked[enemy * (k + 1) + table] === 0) available[enemy]++
     }
   }
-  /** DSATUR: fewest available tables, then most unseated enemies, then lowest index. */
+  /** DSATUR: fewest available tables, then most unseated enemies, then earliest in `sequence`. */
   const pickGuest = (): number => {
     let best = -1
     let bestAvailable = Infinity
     let bestDegree = -1
-    for (let g = 0; g < n; g++) {
+    for (const g of sequence) {
       if (plan[g] !== UNSEATED) continue
       if (available[g] > bestAvailable) continue
       let degree = 0
@@ -65,7 +71,7 @@ export function* backtrackingRun(
   let depth = 0
   while (depth < n) {
     if (guestAtDepth[depth] === -1) {
-      guestAtDepth[depth] = heuristic ? pickGuest() : depth
+      guestAtDepth[depth] = heuristic ? pickGuest() : sequence[depth]
       nextTable[depth] = 1
     }
     const guest = guestAtDepth[depth]

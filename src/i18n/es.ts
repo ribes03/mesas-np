@@ -28,6 +28,11 @@ export const es: Messages = {
   'algorithm.divideAndConquer.name': 'Divide y vencerás',
   'algorithm.divideAndConquer.description':
     'Sienta a los invitados forzados, separa el resto en grupos sin enfados entre ellos y resuelve cada grupo por su cuenta; dentro de un grupo prueba todas las mesas para un invitado puente que lo rompa.',
+  'algorithm.spectralOrdering.name': 'Orden espectral',
+  'algorithm.spectralOrdering.description':
+    'Retroceso que decide a los invitados en el orden del autovector de Fiedler, de modo que los invitados cercanos en el grafo de enfados van seguidos. Los autovectores se calculan una vez antes de empezar.',
+  'complexity.spectralOrdering':
+    'Sigue siendo retroceso: en el peor caso prueba $k^n$ combinaciones. El orden espectral es una heurística sin ganancia demostrada en el peor caso.',
   'algorithm.greedy.name': 'Voraz (plantilla)',
   'algorithm.greedy.description': 'Cada invitado ocupa la primera mesa libre y nunca se mueve. Rápido, pero puede rendirse.',
 

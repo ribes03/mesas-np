@@ -29,6 +29,11 @@ export const en = {
   'algorithm.divideAndConquer.name': 'Divide and conquer',
   'algorithm.divideAndConquer.description':
     'Seats forced guests, splits the rest into groups with no feuds between them and solves each group on its own; inside a group it tries every table for a bridge guest that breaks it apart.',
+  'algorithm.spectralOrdering.name': 'Spectral ordering',
+  'algorithm.spectralOrdering.description':
+    'Backtracking that decides guests in the order of the Fiedler eigenvector, so guests close together in the feud graph come one after another. The eigenvectors are computed once beforehand.',
+  'complexity.spectralOrdering':
+    'Still backtracking: in the worst case it tries $k^n$ combinations. The spectral order is a heuristic with no proven worst-case gain.',
   'algorithm.greedy.name': 'Greedy (template)',
   'algorithm.greedy.description': 'Each guest takes the lowest free table and never moves. Fast but may give up.',
 

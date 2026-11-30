@@ -60,5 +60,10 @@ export interface Algorithm {
   /** Left out of the Experiment's default series (it stays available as an option). */
   experimentOptIn?: boolean
   complexity: Complexity
+  /**
+   * One-off work done before the first event that is not a step (e.g. the Jacobi rotations of
+   * an eigendecomposition). Reported apart from step counts; never counted in the step limit.
+   */
+  setupCost?(wedding: Wedding): number
   run(wedding: Wedding, k: number, options?: RunOptions): Generator<SolverEvent>
 }
