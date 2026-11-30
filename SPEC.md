@@ -414,7 +414,7 @@ Una sola página con tres zonas.
 - Una línea por método, en los dos idiomas: «termina hasta n ≈ X con este límite de pasos; a partir de ahí la mediana se corta», con el límite escrito. Se muestran juntas en una tabla ordenada de quien llega más lejos a quien menos (método, termina hasta, primer n cortado, b y su rango).
 - Una advertencia visible junto a la tabla: es el límite elegido, no una demostración; un límite mayor mueve el muro un poco, nunca lo quita. Un b ajustado en un rango pequeño no predice n mayores, y una curva que parece plana no prueba coste polinómico.
 - Para cada método con ajuste exponencial, lo que movería el muro un límite 10 veces mayor si el ajuste se mantuviera: Δn ≈ ln 10 / ln b invitados.
-- Si la ejecución anterior fue igual salvo el límite de pasos, la página compara los muros medidos con los dos límites («con 5 000 000 pasos el muro estaba en n = 44; con 50 000 000, en n = 48: 10 veces más pasos, 4 invitados más»).
+- Si la ejecución anterior fue igual salvo el límite de pasos, la página compara los muros medidos con los dos límites (medido con el retroceso simple: «con 5 000 000 pasos el muro estaba en n = 40; con 50 000 000, en n = 48: 10 veces más pasos, 8 invitados más»).
 
 #### Negativos comprobados a escala
 

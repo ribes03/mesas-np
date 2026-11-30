@@ -286,6 +286,11 @@ Instrument switches: thin, square, precise.
 ### Semi-log chart
 - True log ruling: faint green minor lines, soft green major lines, ink axes, ink-2 tick labels at 12.5px with superscript exponents, 13.5px axis labels. A placeholder before data shows the same 40px faint-green grid inside a soft-green border.
 
+### Stress test (walls, peak, negatives)
+- On the semi-log chart the step limit is a dotted ink-2 rule labelled in small caps ("step limit 5 M"); each series' wall is a dotted vertical in the series ink, labelled "wall n = 40" in a band above the plot (one line per walled series, so labels never sit on data), with a 3px sheet halo.
+- Under the chart, ruled sections with an ink top rule and a 600-weight heading, like the gradient-flow outcomes: the wall (a warning note in ochre that the limit is not a proof, one prose line per method, a numeric table ordered by reach with the series swatch, and an italic-free note on the 10× extrapolation), the hardness peak (prose lines, then the earlier sweep under a small heading), and the re-checked negatives (summary sentence, ruled table; a disagreement count above 0 is set in 600 signal red and also raised as a boxed `.error` alert under the progress line).
+- Size fields (from, up to, step) share one row of three number inputs.
+
 ### Hall
 - Guests on a circle in a 640 viewBox; feud lines in pale grey at 0.9, turning red at 2.6 when both guests share a table, dashed for the latest conflict. Nodes filled by table colour with a 2px sheet stroke and the table number in 600; the active guest gets a 1.5px ink ring. Names in ink-2 outside the ring: horizontal while each guest has room for its name along the circle, set radially like the figures on a dial when the hall is crowded (from about 40 guests), turned half a turn on the left half so they never read upside down; hidden on crowded halls on phones. Caption below in label size with a small-caps lead word.
 
