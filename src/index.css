@@ -1365,6 +1365,61 @@ h2.subhead {
   border: 1px solid var(--ruling-soft);
 }
 
+/* Gradient flow outcomes in the Experiment */
+.flow-outcomes {
+  margin-top: 1.6rem;
+  border-top: 1px solid var(--ink);
+  padding-top: 0.8rem;
+}
+
+.flow-outcomes h3 {
+  margin: 0 0 0.3rem;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.flow-outcomes__legend {
+  margin: 0.3rem 0 0.6rem;
+}
+
+.flow-outcomes__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.flow-outcomes__table th,
+.flow-outcomes__table td {
+  padding: 0.22rem 0.45rem;
+  border-bottom: 1px solid var(--hair);
+  text-align: right;
+  vertical-align: bottom;
+}
+
+.flow-outcomes__table thead th {
+  font-weight: 600;
+  color: var(--ink-2);
+  border-bottom: 1px solid var(--ink);
+}
+
+.flow-outcomes__missed {
+  color: var(--ochre);
+  font-weight: 600;
+}
+
+.flow-outcomes__summary {
+  margin: 0.6rem 0 0.2rem;
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 760px) {
+  .flow-outcomes__table {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
 /* ---------- Footer ---------- */
 
 .footer {

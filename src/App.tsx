@@ -440,6 +440,7 @@ export default function App() {
         label: t('experiment.seriesLabel', { name: t(a.nameKey), k }),
         notation: isProven(a.complexity) ? a.complexity.notation : t('bigO.noProvenBound'),
         kind: a.complexity.kind,
+        oneSided: a.oneSided ?? false,
         defaultOn: defaults.some((d) => d.algorithmId === a.id && d.k === k),
       })),
     )

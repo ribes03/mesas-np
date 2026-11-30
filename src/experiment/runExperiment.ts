@@ -17,13 +17,28 @@ export interface ExperimentConfig {
   averageDegree: number
   /** How the weddings' feuds are laid out (default random, the original generator). */
   structure: Structure
+  /**
+   * `size`: n = 6, 8, … up to maxN at the hard average degree. `degree`: n = maxN and the
+   * average degree swept over DEGREE_SWEEP, to show the hardness peak near 4.7.
+   */
+  sweep: Sweep
   heuristic: boolean
   stepLimit: number
   series: ExperimentSeries[]
 }
 
+export type Sweep = 'size' | 'degree'
+
+/** Average degrees of the difficulty sweep: 2, 2.5, …, 7. */
+export const DEGREE_SWEEP = [2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7]
+
+/** Exact method used to cross-check every `stuck` verdict of a one-sided method. */
+export const CROSS_CHECK = { algorithmId: 'backtracking', heuristic: true }
+
 export interface ExperimentRow {
   n: number
+  /** Average degree of the wedding (feuding pairs per guest). */
+  degree: number
   seed: number
   /** Index into config.series. */
   series: number
@@ -38,6 +53,13 @@ export interface ExperimentRow {
    * spectral ordering; 0 for the others). Never part of `events`, so never part of the fits.
    */
   setup: number
+  /** Integration steps of a continuous method (`flow` events); 0 for the others. */
+  iterations: number
+  /**
+   * For a `stuck` run of a one-sided method: the exact method's verdict on the same wedding
+   * (`found` = a plan existed and the continuous method missed it). Null otherwise.
+   */
+  crossCheck: SolverResult | null
 }
 
 export const DEFAULT_EXPERIMENT: Omit<ExperimentConfig, 'series'> = {
@@ -46,6 +68,7 @@ export const DEFAULT_EXPERIMENT: Omit<ExperimentConfig, 'series'> = {
   baseSeed: 1,
   averageDegree: DIFFICULTY_DEGREE.hard,
   structure: 'random',
+  sweep: 'size',
   heuristic: false,
   stepLimit: DEFAULT_STEP_LIMIT,
 }
@@ -74,8 +97,20 @@ export function defaultSeries(algorithms: Algorithm[]): ExperimentSeries[] {
   )
 }
 
+/** The (n, average degree) points of an experiment, in order. */
+export function experimentPoints(config: ExperimentConfig): { n: number; degree: number }[] {
+  return config.sweep === 'degree'
+    ? DEGREE_SWEEP.map((degree) => ({ n: config.maxN, degree }))
+    : experimentSizes(config.maxN).map((n) => ({ n, degree: config.averageDegree }))
+}
+
+/** The x value of a row on the chart: n, or the average degree in the difficulty sweep. */
+export function xOf(row: Pick<ExperimentRow, 'n' | 'degree'>, sweep: Sweep): number {
+  return sweep === 'degree' ? row.degree : row.n
+}
+
 export function totalRuns(config: ExperimentConfig): number {
-  return experimentSizes(config.maxN).length * config.samples * config.series.length
+  return experimentPoints(config).length * config.samples * config.series.length
 }
 
 /** Runs every series on the same hard weddings, yielding one row per run. */
@@ -89,10 +124,11 @@ export function* runExperiment(
     if (!algorithm.supports(s.k)) throw new Error(`"${s.algorithmId}" does not support ${s.k} tables`)
     return algorithm
   })
-  for (const n of experimentSizes(config.maxN)) {
+  const exact = config.series.some((_, s) => algorithms[s].oneSided) ? findAlgorithm(CROSS_CHECK.algorithmId) : undefined
+  for (const { n, degree } of experimentPoints(config)) {
     for (let i = 0; i < config.samples; i++) {
       const seed = config.baseSeed + i
-      const wedding = generateWedding({ n, averageDegree: config.averageDegree, seed, structure: config.structure })
+      const wedding = generateWedding({ n, averageDegree: degree, seed, structure: config.structure })
       for (let s = 0; s < config.series.length; s++) {
         // `ms` includes any setup the run does (e.g. the eigendecomposition); `events` never does.
         const summary = runToEnd(algorithms[s], wedding, config.series[s].k, {
@@ -100,14 +136,25 @@ export function* runExperiment(
           stepLimit: config.stepLimit,
         })
         const setup = algorithms[s].setupCost?.(wedding) ?? 0
+        // A stuck verdict says nothing about existence: settle it with an exact method (not timed).
+        const crossCheck =
+          summary.result === 'stuck' && exact
+            ? runToEnd(exact, wedding, config.series[s].k, {
+                heuristic: CROSS_CHECK.heuristic,
+                stepLimit: config.stepLimit,
+              }).result
+            : null
         yield {
           n,
+          degree,
           seed,
           series: s,
           events: summary.events,
           undos: summary.undos,
           splits: summary.splits,
           setup,
+          iterations: summary.iterations,
+          crossCheck,
           ms: summary.ms,
           result: summary.result,
         }
@@ -147,15 +194,16 @@ export function isMedianCapped(runs: Pick<ExperimentRow, 'events' | 'result'>[])
   return sorted[Math.floor(sorted.length / 2)].result === 'limit'
 }
 
-/** Median number of events per size, for each series. */
-export function medians(rows: ExperimentRow[], seriesCount: number): MedianPoint[][] {
+/** Median number of events per size (or per average degree in the difficulty sweep), for each series. */
+export function medians(rows: ExperimentRow[], seriesCount: number, sweep: Sweep = 'size'): MedianPoint[][] {
   return Array.from({ length: seriesCount }, (_, s) => {
     const bySize = new Map<number, ExperimentRow[]>()
     for (const row of rows) {
       if (row.series !== s) continue
-      const list = bySize.get(row.n) ?? []
+      const x = xOf(row, sweep)
+      const list = bySize.get(x) ?? []
       list.push(row)
-      bySize.set(row.n, list)
+      bySize.set(x, list)
     }
     return [...bySize.entries()]
       .sort((a, b) => a[0] - b[0])
@@ -174,12 +222,16 @@ export function experimentCsv(rows: ExperimentRow[], config: ExperimentConfig, v
   const lines = [
     `# Wedding Tables experiment`,
     `# app version: ${version}`,
-    `# sizes: ${MIN_EXPERIMENT_N}..${config.maxN} step 2; weddings per size: ${config.samples}; seeds: ${config.baseSeed}..${config.baseSeed + config.samples - 1}`,
-    `# average feuds per guest: ${config.averageDegree} (hard); structure: ${config.structure}; heuristic: ${config.heuristic}; step limit: ${config.stepLimit}`,
+    config.sweep === 'degree'
+      ? `# difficulty sweep: n = ${config.maxN}; average feuds per guest ${DEGREE_SWEEP.join(', ')}; weddings per point: ${config.samples}; seeds: ${config.baseSeed}..${config.baseSeed + config.samples - 1}`
+      : `# sizes: ${MIN_EXPERIMENT_N}..${config.maxN} step 2; weddings per size: ${config.samples}; seeds: ${config.baseSeed}..${config.baseSeed + config.samples - 1}`,
+    `# average feuds per guest: ${config.sweep === 'degree' ? 'see degree column' : `${config.averageDegree} (hard)`}; structure: ${config.structure}; heuristic: ${config.heuristic}; step limit: ${config.stepLimit}`,
     `# series: ${config.series.map(seriesLabel).join('; ')}`,
     `# capped=true: the run hit the step limit, so its events are a lower bound, not a finished count`,
     `# setup: one-off work before the first step (Jacobi rotations of the eigendecomposition, each O(n) operations; 0 for methods without setup); not included in events; ms includes its time`,
-    'n,seed,algorithm,structure,events,undos,splits,setup,ms,result,capped',
+    `# stuck: a one-sided method (gradient flow) stopped without a plan; it says nothing about whether one exists`,
+    `# cross_check: verdict of ${CROSS_CHECK.algorithmId} (heuristic ${CROSS_CHECK.heuristic}, same step limit) on every stuck run; found = a plan existed and was missed`,
+    'n,seed,algorithm,structure,events,undos,splits,setup,ms,result,capped,degree,iterations,cross_check',
     ...rows.map((r) =>
       [
         r.n,
@@ -193,6 +245,9 @@ export function experimentCsv(rows: ExperimentRow[], config: ExperimentConfig, v
         r.ms.toFixed(3),
         r.result,
         r.result === 'limit',
+        r.degree,
+        r.iterations,
+        r.crossCheck ?? '',
       ].join(','),
     ),
   ]
@@ -202,4 +257,44 @@ export function experimentCsv(rows: ExperimentRow[], config: ExperimentConfig, v
 /** Median setup work per series (0 for series whose algorithm has no setup). */
 export function medianSetup(rows: ExperimentRow[], seriesCount: number): number[] {
   return Array.from({ length: seriesCount }, (_, s) => median(rows.filter((r) => r.series === s).map((r) => r.setup)) || 0)
+}
+
+/** Outcomes of a one-sided method at one x (size or average degree). */
+export interface FlowOutcome {
+  x: number
+  runs: number
+  found: number
+  stuck: number
+  limit: number
+  /** Median integration steps among runs that finished (found or stuck); NaN if none. */
+  medianIterations: number
+  /** Stuck runs the exact method settled: a plan existed (missed), none existed, or undecided. */
+  stuckSolvable: number
+  stuckUnsolvable: number
+  stuckUnknown: number
+}
+
+export function flowOutcomes(rows: ExperimentRow[], series: number, sweep: Sweep): FlowOutcome[] {
+  const byX = new Map<number, ExperimentRow[]>()
+  for (const row of rows) {
+    if (row.series !== series) continue
+    const x = xOf(row, sweep)
+    byX.set(x, [...(byX.get(x) ?? []), row])
+  }
+  return [...byX.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([x, list]) => {
+      const stuck = list.filter((r) => r.result === 'stuck')
+      return {
+        x,
+        runs: list.length,
+        found: list.filter((r) => r.result === 'found').length,
+        stuck: stuck.length,
+        limit: list.filter((r) => r.result === 'limit').length,
+        medianIterations: median(list.filter((r) => r.result !== 'limit').map((r) => r.iterations)),
+        stuckSolvable: stuck.filter((r) => r.crossCheck === 'found').length,
+        stuckUnsolvable: stuck.filter((r) => r.crossCheck === 'none').length,
+        stuckUnknown: stuck.filter((r) => r.crossCheck !== 'found' && r.crossCheck !== 'none').length,
+      }
+    })
 }

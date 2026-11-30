@@ -2,13 +2,16 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ExperimentRequest, ExperimentResponse } from '../experiment/messages'
 import {
   DEFAULT_EXPERIMENT,
+  DEGREE_SWEEP,
   experimentCsv,
+  flowOutcomes,
   medians,
   medianSetup,
   MIN_EXPERIMENT_N,
   type ExperimentConfig,
   type ExperimentRow,
   type ExperimentSeries,
+  type Sweep,
 } from '../experiment/runExperiment'
 import { fitGrowth, MIN_FIT_SIZES } from '../experiment/fit'
 import { useI18n } from '../i18n'
@@ -17,6 +20,7 @@ import { RichText } from './RichText'
 import { STRUCTURES, type Structure } from '../model/generator'
 import { downloadText } from './download'
 import { ExperimentChart, type ChartSeries } from './ExperimentChart'
+import { FlowOutcomes } from './FlowOutcomes'
 
 export interface SeriesOption extends ExperimentSeries {
   label: string
@@ -25,6 +29,8 @@ export interface SeriesOption extends ExperimentSeries {
   notation: string
   /** Polynomial series get a linear fit, exponential ones an exponential fit. */
   kind: 'polynomial' | 'exponential'
+  /** May end "stuck" (gradient flow): charted by outcome, not by a growth fit. */
+  oneSided: boolean
 }
 
 interface ExperimentProps {
@@ -66,6 +72,7 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
   const [heuristic, setHeuristic] = useState(DEFAULT_EXPERIMENT.heuristic)
   const [stepLimit, setStepLimit] = useState(DEFAULT_EXPERIMENT.stepLimit)
   const [structure, setStructure] = useState<Structure>(DEFAULT_EXPERIMENT.structure)
+  const [sweep, setSweep] = useState<Sweep>(DEFAULT_EXPERIMENT.sweep)
   const [selected, setSelected] = useState<Set<string>>(
     () => new Set(seriesOptions.filter((s) => s.defaultOn).map(keyOf)),
   )
@@ -89,6 +96,7 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
       heuristic,
       stepLimit,
       structure,
+      sweep,
       series: seriesOptions.filter((s) => selected.has(keyOf(s))).map(({ algorithmId, k }) => ({ algorithmId, k })),
     }
     const w = new Worker(new URL('../experiment/experiment.worker.ts', import.meta.url), { type: 'module' })
@@ -127,14 +135,18 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
 
   const chartSeries: ChartSeries[] = useMemo(() => {
     if (!config) return []
-    const points = medians(rows, config.series.length)
-    return config.series.map((s, i) => {
+    const points = medians(rows, config.series.length, config.sweep)
+    return config.series.flatMap((s, i) => {
       const option = seriesOptions.find((o) => keyOf(o) === keyOf(s))
+      // One-sided methods have no meaningful step growth: they get their own outcome chart below.
+      if (option?.oneSided) return []
       // Sizes whose median hit the step limit are left out of the fit (see fitGrowth).
       const growth = fitGrowth(points[i], option?.kind ?? 'exponential')
       let fit: ChartSeries['fit'] = null
       let fitText: string
-      if (growth.status === 'tooFewSizes') {
+      if (config.sweep === 'degree') {
+        fitText = t('experiment.noFitSweep')
+      } else if (growth.status === 'tooFewSizes') {
         fitText = t('experiment.noFit', { sizes: growth.sizes, min: MIN_FIT_SIZES })
       } else {
         const formula =
@@ -148,15 +160,25 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
         const g = growth
         fit = { at: g.kind === 'linear' ? (x) => g.a * x : (x) => g.c * g.b ** x, maxN: g.maxN }
       }
-      return {
+      return [{
         label: `${option?.label ?? keyOf(s)} · ${option?.notation.startsWith('O(') ? math(option.notation) : (option?.notation ?? '')}`,
         color: SERIES_COLORS[i % SERIES_COLORS.length],
         points: points[i].map((p) => ({ x: p.n, y: p.median, limited: p.limited, runs: p.runs, capped: p.capped })),
         fit,
         fitText,
-      }
+      }]
     })
   }, [rows, config, seriesOptions, t, formatNumber])
+
+  // Gradient flow and any other one-sided method: where it reaches a plan and where it gets stuck.
+  const outcomeViews = useMemo(() => {
+    if (!config) return []
+    return config.series.flatMap((s, i) => {
+      const option = seriesOptions.find((o) => keyOf(o) === keyOf(s))
+      if (!option?.oneSided) return []
+      return [{ key: keyOf(s), label: option.label, outcomes: flowOutcomes(rows, i, config.sweep) }]
+    })
+  }, [rows, config, seriesOptions])
 
   // One-off setup work (e.g. the eigendecomposition of spectral ordering), counted apart from steps.
   const setupLines: string[] = useMemo(() => {
@@ -254,6 +276,19 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
               ))}
             </select>
           </label>
+          <label className="field">
+            <span>{t('experiment.sweep')}</span>
+            <select value={sweep} disabled={running} onChange={(e) => setSweep(e.target.value as Sweep)}>
+              <option value="size">{t('experiment.sweep.size')}</option>
+              <option value="degree">
+                {t('experiment.sweep.degree', {
+                  n: maxN,
+                  from: formatNumber(DEGREE_SWEEP[0]),
+                  to: formatNumber(DEGREE_SWEEP[DEGREE_SWEEP.length - 1]),
+                })}
+              </option>
+            </select>
+          </label>
           <fieldset className="series-picker" disabled={running}>
             <legend>{t('experiment.methods')}</legend>
             {seriesOptions.map((s) => (
@@ -346,7 +381,13 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
             </ul>
           </div>
           {config ? (
-            <ExperimentChart series={chartSeries} xMin={MIN_EXPERIMENT_N} xMax={config.maxN} scale={scale} />
+            <ExperimentChart
+              series={chartSeries}
+              xMin={config.sweep === 'degree' ? DEGREE_SWEEP[0] : MIN_EXPERIMENT_N}
+              xMax={config.sweep === 'degree' ? DEGREE_SWEEP[DEGREE_SWEEP.length - 1] : config.maxN}
+              scale={scale}
+              axis={config.sweep === 'degree' ? 'd' : 'n'}
+            />
           ) : (
             <p className="chart-placeholder">{t('experiment.placeholder')}</p>
           )}
@@ -380,6 +421,13 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
           {anyCapped && (
             <p className="note">{t('experiment.hollow')}</p>
           )}
+          {config && outcomeViews.length > 0 && chartSeries.length === 0 && rows.length > 0 && (
+            <p className="note">{t('experiment.onlyOneSided')}</p>
+          )}
+          {config &&
+            outcomeViews.map((view) => (
+              <FlowOutcomes key={view.key} label={view.label} outcomes={view.outcomes} sweep={config.sweep} />
+            ))}
         </div>
       </div>
     </section>

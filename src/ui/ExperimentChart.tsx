@@ -19,6 +19,8 @@ interface ExperimentChartProps {
   xMin: number
   xMax: number
   scale: 'linear' | 'log'
+  /** What x is: the number of guests (default) or the average degree of the difficulty sweep. */
+  axis?: 'n' | 'd'
 }
 
 /** Two geometries: on a phone the chart gets a narrower drawing so its text stays readable. */
@@ -38,7 +40,7 @@ function fitSamples(from: number, to: number): number[] {
 }
 
 /** Median steps against number of guests, hand-drawn in SVG, with a linear or log Y axis. */
-export function ExperimentChart({ series, xMin, xMax, scale }: ExperimentChartProps) {
+export function ExperimentChart({ series, xMin, xMax, scale, axis = 'n' }: ExperimentChartProps) {
   const { t, formatNumber, locale } = useI18n()
   const narrow = useMediaQuery('(max-width: 760px)')
   const { W, H, M } = narrow ? NARROW : WIDE
@@ -63,7 +65,7 @@ export function ExperimentChart({ series, xMin, xMax, scale }: ExperimentChartPr
   }
   const xTicks: number[] = []
   const span = xMax - xMin
-  const xStep = narrow ? (span > 24 ? 12 : span > 12 ? 6 : 4) : span > 30 ? 6 : span > 14 ? 4 : 2
+  const xStep = axis === 'd' ? 1 : narrow ? (span > 24 ? 12 : span > 12 ? 6 : 4) : span > 30 ? 6 : span > 14 ? 4 : 2
   for (let v = xMin; v <= xMax; v += xStep) xTicks.push(v)
   // Semi-log paper: a printed line at every 2..9 inside each decade, heavier at the decades.
   const minorY: number[] = []
@@ -71,7 +73,7 @@ export function ExperimentChart({ series, xMin, xMax, scale }: ExperimentChartPr
     for (let d = 0; d < yTicks.length - 1; d++) for (let j = 2; j <= 9; j++) minorY.push(j * 10 ** d)
   }
   const verticals: number[] = []
-  for (let v = xMin; v <= xMax; v += 2) verticals.push(v)
+  for (let v = xMin; v <= xMax; v += axis === 'd' ? 0.5 : 2) verticals.push(v)
 
   return (
     <svg className={narrow ? 'chart chart--narrow' : 'chart'} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('chart.label')}>
@@ -110,7 +112,7 @@ export function ExperimentChart({ series, xMin, xMax, scale }: ExperimentChartPr
       <line className="chart__axis" x1={M.left} x2={W - M.right} y1={M.top + plotH} y2={M.top + plotH} />
       <line className="chart__axis" x1={M.left} x2={M.left} y1={M.top} y2={M.top + plotH} />
       <text className="chart__label" x={M.left + plotW / 2} y={H - 8} textAnchor="middle">
-        <SvgRichText text={t('chart.xAxis')} />
+        <SvgRichText text={t(axis === 'd' ? 'chart.xAxisDegree' : 'chart.xAxis')} />
       </text>
       <text
         className="chart__label"
@@ -158,7 +160,8 @@ export function ExperimentChart({ series, xMin, xMax, scale }: ExperimentChartPr
                 {toPlainText(
                   t(p.capped ? 'chart.pointCapped' : p.limited ? 'chart.pointLimited' : 'chart.point', {
                     series: s.label,
-                    n: p.x,
+                    axis: axis === 'd' ? '$d$' : '$n$',
+                    n: formatNumber(p.x, Number.isInteger(p.x) ? 0 : 1),
                     median: formatNumber(p.y, Number.isInteger(p.y) ? 0 : 1),
                     limited: p.limited,
                     runs: p.runs,

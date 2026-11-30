@@ -9,6 +9,8 @@ import {
   median,
   medians,
   medianSetup,
+  flowOutcomes,
+  DEGREE_SWEEP,
   runExperiment,
   totalRuns,
   type ExperimentConfig,
@@ -64,8 +66,10 @@ describe('experiment', () => {
     const csv = experimentCsv(rows, config, '1.2.3').trim().split('\n')
     expect(csv[1]).toBe('# app version: 1.2.3')
     const header = csv.findIndex((l) => !l.startsWith('#'))
-    expect(csv[header]).toBe('n,seed,algorithm,structure,events,undos,splits,setup,ms,result,capped')
-    expect(csv[header + 1]).toMatch(/^6,1,propagation k=2,random,\d+,0,0,0,[\d.]+,(found|none),false$/)
+    expect(csv[header]).toBe(
+      'n,seed,algorithm,structure,events,undos,splits,setup,ms,result,capped,degree,iterations,cross_check',
+    )
+    expect(csv[header + 1]).toMatch(/^6,1,propagation k=2,random,\d+,0,0,0,[\d.]+,(found|none),false,4.7,0,$/)
     expect(csv).toHaveLength(header + 1 + rows.length)
   })
 
@@ -74,10 +78,10 @@ describe('experiment', () => {
     const rows = [...runExperiment(tiny, findAlgorithm)]
     const lines = experimentCsv(rows, tiny, '1.0.0').trim().split('\n')
     expect(lines.some((l) => l.startsWith('# capped=true'))).toBe(true)
-    const capped = lines.filter((l) => l.endsWith(',limit,true'))
+    const capped = lines.filter((l) => l.includes(',limit,true,'))
     expect(capped.length).toBe(rows.filter((r) => r.result === 'limit').length)
     expect(capped.length).toBeGreaterThan(0)
-    expect(lines.some((l) => /,(found|none),true$/.test(l))).toBe(false)
+    expect(lines.some((l) => /,(found|none),true,/.test(l))).toBe(false)
   })
 
   it('flags a size whose median hit the step limit', () => {
@@ -135,6 +139,47 @@ describe('experiment', () => {
     expect(ordered).toBeGreaterThan(0)
     expect(experimentCsv(rows, spectral, '1.0.0')).toContain('# setup: one-off work')
     expect(defaultSeries(ALGORITHMS).some((s) => s.algorithmId === 'spectralOrdering')).toBe(false)
+  })
+
+  it('cross-checks every stuck gradient-flow run with an exact method and counts the misses', () => {
+    const flow: ExperimentConfig = {
+      ...config,
+      maxN: 20,
+      samples: 15,
+      series: [{ algorithmId: 'gradientFlow', k: 3 }],
+    }
+    const rows = [...runExperiment(flow, findAlgorithm)]
+    const stuck = rows.filter((r) => r.result === 'stuck')
+    expect(stuck.length).toBeGreaterThan(0)
+    expect(stuck.every((r) => r.crossCheck !== null)).toBe(true)
+    expect(rows.filter((r) => r.result !== 'stuck').every((r) => r.crossCheck === null)).toBe(true)
+    expect(rows.every((r) => r.result !== 'none')).toBe(true)
+    // Hard n = 18, seed 12 is solvable, yet the flow gets stuck there.
+    expect(rows.find((r) => r.n === 18 && r.seed === 12)).toMatchObject({ result: 'stuck', crossCheck: 'found' })
+    const outcomes = flowOutcomes(rows, 0, 'size')
+    expect(outcomes.map((o) => o.x)).toEqual(experimentSizes(20))
+    for (const o of outcomes) {
+      expect(o.found + o.stuck + o.limit).toBe(o.runs)
+      expect(o.stuckSolvable + o.stuckUnsolvable + o.stuckUnknown).toBe(o.stuck)
+    }
+    expect(outcomes.reduce((a, o) => a + o.stuckSolvable, 0)).toBeGreaterThan(0)
+    expect(experimentCsv(rows, flow, '1.0.0')).toMatch(/\n18,12,gradientFlow k=3,random,\d+,\d+,0,0,[\d.]+,stuck,false,4.7,\d+,found\n/)
+  })
+
+  it('sweeps the average degree at a fixed size', () => {
+    const sweep: ExperimentConfig = {
+      ...config,
+      maxN: 12,
+      samples: 2,
+      sweep: 'degree',
+      series: [{ algorithmId: 'backtracking', k: 3 }],
+    }
+    const rows = [...runExperiment(sweep, findAlgorithm)]
+    expect(rows.length).toBe(totalRuns(sweep))
+    expect(rows.every((r) => r.n === 12)).toBe(true)
+    expect([...new Set(rows.map((r) => r.degree))]).toEqual(DEGREE_SWEEP)
+    expect(medians(rows, 1, 'degree')[0].map((p) => p.n)).toEqual(DEGREE_SWEEP)
+    expect(experimentCsv(rows, sweep, '1.0.0')).toContain('# difficulty sweep: n = 12')
   })
 
   it('rejects series an algorithm cannot run', () => {
