@@ -41,6 +41,7 @@ Publishing: pushing to `main` runs `.github/workflows/pages.yml` (npm ci, npm te
 - Algorithms are pure generators (`function*`) that emit `seat` / `unseat` / `conflict` / `done` events, registered in `src/algorithms/registry.ts`. Each declares `id`, `nameKey`, `descriptionKey`, `supports(k)` and a mandatory `complexity` (`notation`, `kind`, `explanationKey`, `evaluate`). Copy `src/algorithms/TEMPLATE.ts` to add one; nothing in `src/ui/` needs to change.
 - Every verdict is checked by `src/algorithms/verify.ts`; a claimed plan that fails shows a visible error.
 - Algorithms in the registry: propagation (k = 2), backtracking (optional DSATUR heuristic) and divide and conquer (`divideAndConquer.ts`). Divide and conquer also emits `split` / `enterGroup` / `leaveGroup` / `join` / `bridge` events (`emitsSplits: true`); a failing branch must `unseat` everything it seated (LIFO). The player reverts every event on the timeline and ignores unknown event types.
+- Spectral view (`src/model/spectral.ts`, `src/ui/SpectralPanel.tsx`, `src/ui/HeatDiffusion.tsx`): Laplacian, own Jacobi eigensolver, components, Fiedler value/cut, Hoffman bound, heat e^(−tL); capped at 120 guests (`SPECTRAL_MAX_GUESTS`) because Jacobi is O(n³) per sweep. Spectral ordering (`spectralOrdering.ts`) is backtracking in Fiedler order; its eigendecomposition is reported by `setupCost`, never counted as steps (CSV column `setup`).
 - Wedding `structure`: `random` (default, must keep generating exactly the old weddings; a fingerprint test guards it), `clustered`, `tree`. Only non-default values go into the URL.
 - Layers talk only through events: `model/` + `algorithms/` (pure TS) -> `player/` (state, bounded 300,000-event log) -> `ui/` (draws state, never imports algorithms; `App.tsx` passes option lists).
 
@@ -62,9 +63,9 @@ Publishing: pushing to `main` runs `.github/workflows/pages.yml` (npm ci, npm te
 - Stop local dev / preview / static servers one by one (by PID) and confirm each port no longer answers before publishing.
 - Design scratch files (`.impeccable/mocks/`, `review/`, `questions/`, `build/`) and `.playwright-mcp/` are git-ignored.
 
-## Current status (2026-11-26)
+## Current status (2026-11-30)
 
-All 17 acceptance criteria in SPEC.md were verified (16 and 17, divide and conquer and structures, by their tests):
+All 20 acceptance criteria in SPEC.md were verified (16–20, divide and conquer, structures and the spectral view, by their tests plus a browser check of the panel, the cut, heat playback and reduced motion):
 1 dev server loads without console errors; 2 `npm test`; 3 propagation n=40 k=2 in ~60 ms; 4 hard n=40 k=3 seed 3 gives ~2.5 million undos; 5 no long task during playback (production ~35 ms, development 38–67 ms largest gap), pause and step respond; 6 build clean; 7 timeline back/forward redraws the hall; 8 a copied link reopened in a fresh page reaches the same final counters; 9 `.col` export/import gives the same verdict (UI and tests); 10 preview and a nested sub-folder copy work (fonts and Web Worker included); 11 registering TEMPLATE.ts shows it in the selector and the Experiment with no UI change; 12 no Spanish outside SPEC.md and es.ts; 13 Big-O notation, kind, evaluated bound and fits shown (fits skip sizes whose median hit the step limit and need at least 4 sizes); 14 EN/ES switch keeps the run and puts `lang` in the link; 15 no `^` in visible text in either language.
 
 Also checked visually: keyboard focus rings (2px ruling-green outline, 2px offset, on every control reached with Tab) and the green "Seating plan found" stamp (easy difficulty).

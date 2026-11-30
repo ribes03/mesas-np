@@ -23,6 +23,15 @@ colors:
   table-4: "#8a4f9e"
   table-5: "#b5652b"
   table-6: "#4f6d7a"
+  cut-minus: "#e6dcc2"
+  cut-plus: "#3f5068"
+  heat-0: "#f2f1ec"
+  heat-1: "#efdfb8"
+  heat-2: "#e4c47e"
+  heat-3: "#d3a04a"
+  heat-4: "#ac7623"
+  heat-5: "#7f5314"
+  heat-6: "#4f330a"
 typography:
   display:
     fontFamily: "'STIX Two Text', 'STIX Two', Cambria, 'Times New Roman', serif"
@@ -179,6 +188,8 @@ A cool, nearly colourless sheet and ink, with a printed green ruling and a singl
 ### Data palette
 - **Table fills** (`table-unseated`, `table-1` to `table-6`): grey for unseated, then ochre, blue, green, plum, rust, slate. Fills on dark tables carry a white numeral, the two light fills carry an ink numeral. Every node also shows its table number, so colour is never the only signal. Indices beyond six cycle through `table-1` to `table-6`.
 - **Experiment series** cycle in this order: blue (`table-2`), red (`signal`), plum (`table-4`), ochre (`ochre`), ink (`ink`), slate (`table-6`). Measured series are 2px solid lines with 3.25 radius dots; fits are 1.25px dashed (5 4) in the same colour and stop at the largest size they were fitted on; a size whose median hit the step limit is drawn as a hollow sheet-filled dot.
+- **Spectral cut** (`cut-minus`, `cut-plus`): a light sand and a dark slate for the two sides of the Fiedler cut; the node carries − or + (0 for a guest exactly on the cut), in ink on the light side and white on the dark side, so the sides never rest on colour alone.
+- **Heat scale** (`heat-0` to `heat-6`): one sequential ramp from a near-white sheet tone through ochre to a deep brown; no red (red stays the signal) and no green (green is ruling ink). Levels are stretched to the current range inside the source's component; the node carries the heat in percent of the unit (ink numeral on steps 0–3, white on 4–6), and the source guest has a dotted ink ring.
 - **Utility colours** (`field` white for inputs and numerals on dark fills, `feud` pale grey for feud lines, `ink-hover` for the primary button hover, `selection` for text selection, `veil` for the solving overlay, `scrollbar`): all defined in `:root` next to the palette.
 - **Tokens only.** Every colour is a CSS custom property defined once in the `:root` block of `src/index.css`. Components and the rest of the stylesheet use `var(--…)` (in SVG through `style`, since `var()` is not reliable in presentation attributes). `src/ui/designTokens.test.ts` fails on any colour literal in `src/ui`, `App.tsx`, or in CSS outside `:root`.
 
@@ -282,6 +293,11 @@ Instrument switches: thin, square, precise.
 - **Independent groups (divide and conquer).** While a split is active the hall draws the outermost split: each group gets an outline drawn inside the ring through its members, a ring around each member and, inside each unseated member, its group letter (A, B, C…). Groups differ by stroke pattern (dashed, dotted, dash-dot…) in `ink-2`, never by colour alone; the group being solved is drawn solid, 2px, in `ruling`. The current bridge guest gets an ink diamond (1.5px). A caption line lists the groups with their sizes, the one being solved, nested splits and the bridge guest.
 - **Division counters and gain line.** For methods that split, three more ruled rows (splits, largest group solved, current recursion depth) and a sentence that sets the sum of the groups' search spaces against the whole one, as typeset maths (kᵃ + kᵇ + kᶜ instead of kᵃ⁺ᵇ⁺ᶜ).
 - A definition list as a ruled table: term in ink-2 left, tabular value right, hairline under each row; the steps row in 600 ink.
+
+### Spectral view
+- A `<details>` under the timeline, closed by default, whose summary is a section head with a green ▸ / ▾. Inside, a ruled definition list (small-caps term column 11rem, typeset value), a one-line verdict on the Hoffman bound, a note on the Jacobi cost, a segmented "Colour guests by" switch (tables / spectral cut / heat), the cut or heat readouts, an italic caveat line and a nested "Lovász theta" note.
+- Notation: Greek variables are italic like Latin ones (λ, χ, ϑ); `_x` sets a true subscript (λ₂, λ_max), Unicode in plain text. Feuds crossing the cut are dashed ink-2 (1.3px, 4 3).
+- Heat: play / pause and back-to-zero buttons beside a time slider (t grows with the square of the slider, so the fast early spreading gets room); a short bulleted list of readouts. Nothing moves until Play; with `prefers-reduced-motion` Play jumps to the end.
 
 ## Do's and Don'ts
 

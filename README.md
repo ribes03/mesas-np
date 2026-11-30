@@ -18,6 +18,7 @@ This is graph k-colouring: guests are nodes, feuds are edges, tables are colours
 - **Finding** a plan with **2 tables** is fast too: seat someone, push their enemies to the other table, and so on (propagation, `O(n + m)`).
 - **Finding** a plan with **3 or more tables** is NP-complete. The backtracking search shown here can take `O(k^n)` steps, and no known method avoids exponential growth in the worst case.
 - **Divide and conquer** shows where structure helps: whenever the guests still unseated fall into groups with no feuds between them, each group is solved on its own and the costs add up instead of multiplying (kᵃ + kᵇ instead of kᵃ⁺ᵇ). Inside a group it seats forced guests and tries every table for a *bridge guest* that breaks the group apart. No better worst-case bound is proven for it in general; it is fast when the wedding breaks into small independent groups, and slower than plain backtracking when backtracking happens to need no undos (for example easy weddings, where its own bookkeeping costs more).
+- **Spectral ordering** is backtracking that decides guests in the order of the Fiedler eigenvector of the feud graph's Laplacian. It is still `O(k^n)`: the order is a heuristic with no proven worst-case gain.
 
 The page lets you *see* that jump: the steps of the 3-table search grow along a straight line on a log scale, while the 2-table method stays almost flat.
 
@@ -28,6 +29,7 @@ The page lets you *see* that jump: the steps of the 3-table search grow along a 
 - **Hall (centre).** Guests on a circle, in their table's colour and with the table number; grey means not seated yet. Feuding pairs are thin lines, red and thick when both guests share a table. In manual mode you click a guest to move them to the next table, and every click runs the checker ("Checked 94 feuding pairs · O(m)").
 - **Timeline.** Drag through the event log to go backwards and forwards (the last 300,000 events are kept).
 - **Counters (right).** Seated now, seatings, undos, steps, time and result. Below them, the method's bound worked out for this wedding (for example "bound O(n + m) = 40 + 94 = 134" or "worst case O(kⁿ) = 3⁴⁰ ≈ 1.22 × 10¹⁹"), drawn on a strip of semi-log paper (a log ruler from 10⁰ to the bound, with the steps so far as a black bar and the bound as a red mark), and the size of the search space kⁿ. For divide and conquer, three more counters (splits, largest group solved, current recursion depth) and a line with the gain of the latest split, e.g. "3 independent groups of 4, 5 and 10 guests: 3⁴ + 3⁵ + 3¹⁰ = 59,373 instead of 3¹⁹ = 1,162,261,467". While a split is active the hall outlines each independent group, letters its members and marks the bridge guest with a diamond.
+- **Spectral view (under the hall, closed by default).** Read off the spectrum of the Laplacian L = D − A, computed with a self-contained Jacobi eigensolver: connected components (multiplicity of eigenvalue 0), the Fiedler value λ₂, the Hoffman lower bound ⌈1 + λ_max / (−λ_min)⌉ on the number of tables next to k and, when the search for it finishes within its budget, the true minimum. The hall can be coloured by the **spectral cut** (sign of each guest in the Fiedler vector, two shades plus a + / − mark; feuding pairs that cross it are dashed) or by **heat**: click a guest to drop one unit of heat and play e^(−tL), computed in the eigenbasis; heat settles to 1/|C| inside each connected component and the last difference to fade follows the Fiedler cut. Polynomial-time bounds and hints, never the answer (cospectral graphs can need different numbers of tables); a note explains the Lovász theta bound, which the demo does not compute. The animation never starts by itself and jumps to the end under reduced motion. Weddings above 120 guests (only possible by import) are not analysed.
 - **Experiment (below).** Median steps against `n` on many hard weddings, run in a Web Worker, with a linear or log scale, fitted growth (`≈ a·n`, `≈ c · b^n`) and CSV export.
 
 ## Running it
@@ -48,7 +50,7 @@ On WSL2, keep the project on the Linux file system (e.g. `~/projects/mesas-np`).
 
 ## Sharing and reproducing
 
-- **Copy link** puts the whole state in the URL: `n`, `k`, `difficulty`, `seed`, `algorithm`, `heuristic`, `lang`, and the timeline position `step`. Anyone who opens it sees the same wedding at the same step, and pressing Play gives the same final counters.
+- **Copy link** puts the whole state in the URL: `n`, `k`, `difficulty`, `seed`, `algorithm`, `heuristic`, `lang`, the timeline position `step` and, when used, the spectral view (`spectral=1`, `color=cut|heat`, `heat` = source guest from 0, `heatTime`). Anyone who opens it sees the same wedding at the same step, and pressing Play gives the same final counters.
 - An **imported** wedding is encoded in the `#wedding=` fragment if it fits in 2,000 characters; otherwise the page asks you to share the file.
 - **Weddings** can be exported and imported as JSON or **DIMACS `.col`** (`p edge n m`, then `e u v` lines, nodes from 1), the standard format of graph-colouring benchmarks, so you can compare with external solvers or load published instances.
 - **Seating plans** that were found can be exported as JSON.
@@ -67,7 +69,7 @@ The structure is part of the link (`structure=clustered` or `tree`) and can be c
 
 1. In **Experiment**, choose the largest `n`, the number of weddings per size, the first seed, the step limit per run, the wedding structure and the methods.
 2. Click **Run experiment**. It runs in a Web Worker, so the page stays responsive; you can cancel at any time.
-3. Click **Export CSV**. The `#` lines at the top record the app version and every parameter, then come the rows `n,seed,algorithm,structure,events,undos,splits,ms,result,capped`.
+3. Click **Export CSV**. The `#` lines at the top record the app version and every parameter, then come the rows `n,seed,algorithm,structure,events,undos,splits,setup,ms,result,capped`. `setup` is one-off work before the first step (the Jacobi rotations of spectral ordering's eigendecomposition, 0 for the other methods): it is never in `events`, the chart or the fits, and the page shows its median separately; `ms` includes its time.
 
 Wedding `i` of each size uses seed `firstSeed + i` and average degree 4.7 (the "hard" setting). With the same parameters, every column except `ms` is identical on any machine.
 
@@ -75,10 +77,11 @@ Wedding `i` of each size uses seed `firstSeed + i` and average degree 4.7 (the "
 
 1. Copy `src/algorithms/TEMPLATE.ts` to a new file and give it a new, stable `id`.
 2. Write `run(wedding, k, options)` as a generator that yields `seat`, `unseat`, `conflict` and finally `done` events (and, if it splits the wedding, `split`, `enterGroup`, `leaveGroup`, `join` and `bridge`, with `emitsSplits: true`). It must not depend on React.
-3. Fill in `complexity` (`notation`, `kind`, `explanationKey`, `evaluate`). For a method with no proven bound, use notation `"unknown"` and kind `'exponential'`.
-4. Add the texts for `nameKey`, `descriptionKey` and `complexity.explanationKey` to `src/i18n/en.ts` and `src/i18n/es.ts` (TypeScript reports any key missing from `es.ts`).
-5. Add one line to `ALGORITHMS` in `src/algorithms/registry.ts`.
-6. Run `npm test`: the shared tests check that every plan it reports as found passes `verify`.
+3. If the method does one-off work before its first step (like an eigendecomposition), report it with the optional `setupCost(wedding)`; it is shown apart from the steps.
+4. Fill in `complexity` (`notation`, `kind`, `explanationKey`, `evaluate`). For a method with no proven bound, use notation `"unknown"` and kind `'exponential'`.
+5. Add the texts for `nameKey`, `descriptionKey` and `complexity.explanationKey` to `src/i18n/en.ts` and `src/i18n/es.ts` (TypeScript reports any key missing from `es.ts`).
+6. Add one line to `ALGORITHMS` in `src/algorithms/registry.ts`.
+7. Run `npm test`: the shared tests check that every plan it reports as found passes `verify`.
 
 The method selector, the animation, the counters and the Experiment pick it up without any change in `src/ui/`. Whatever a method claims, the page checks its answer with the independent `verify`, and shows a visible error if a claimed plan is wrong.
 
@@ -86,12 +89,12 @@ The method selector, the animation, the counters and the Experiment pick it up w
 
 ```
 src/
-  model/        types, seeded generator (mulberry32), JSON/DIMACS formats, URL state
-  algorithms/   verify, propagation (twoTables), backtracking, divide and conquer, Big-O helpers, registry, TEMPLATE
+  model/        types, seeded generator (mulberry32), JSON/DIMACS formats, URL state, spectral tools (Laplacian, Jacobi, Hoffman, heat)
+  algorithms/   verify, propagation (twoTables), backtracking, divide and conquer, spectral ordering, chromatic number, Big-O helpers, registry, TEMPLATE
   player/       turns events into hall state and counters; bounded event log for going back
   experiment/   experiment runner, curve fits, Web Worker
   i18n/         en.ts (defines the keys), es.ts, t() and the language context
-  ui/           Hall (SVG), Controls, Counters, Timeline, Experiment and chart
+  ui/           Hall (SVG), Controls, Counters, Timeline, spectral view, heat diffusion, Experiment and chart
   App.tsx       wires everything together
 ```
 
