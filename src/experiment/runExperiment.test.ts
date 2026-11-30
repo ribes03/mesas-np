@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { Algorithm } from '../algorithms/events'
 import { ALGORITHMS, findAlgorithm } from '../algorithms/registry'
 import {
   isMedianCapped,
@@ -13,6 +14,7 @@ import {
   DEGREE_SWEEP,
   findWall,
   hardnessPeak,
+  negativeChecks,
   seriesLabel,
   runExperiment,
   totalRuns,
@@ -154,9 +156,9 @@ describe('experiment', () => {
     expect(csv[1]).toBe('# app version: 1.2.3')
     const header = csv.findIndex((l) => !l.startsWith('#'))
     expect(csv[header]).toBe(
-      'n,seed,algorithm,structure,events,undos,splits,setup,ms,result,capped,degree,iterations,cross_check',
+      'n,seed,algorithm,structure,events,undos,splits,setup,ms,result,capped,degree,iterations,cross_check,negative_check',
     )
-    expect(csv[header + 1]).toMatch(/^6,1,propagation k=2,random,\d+,0,0,0,[\d.]+,(found|none),false,4.7,0,$/)
+    expect(csv[header + 1]).toMatch(/^6,1,propagation k=2,random,\d+,0,0,0,[\d.]+,(found,false,4.7,0,,|none,false,4.7,0,,none)$/)
     expect(csv).toHaveLength(header + 1 + rows.length)
   })
 
@@ -250,7 +252,7 @@ describe('experiment', () => {
       expect(o.stuckSolvable + o.stuckUnsolvable + o.stuckUnknown).toBe(o.stuck)
     }
     expect(outcomes.reduce((a, o) => a + o.stuckSolvable, 0)).toBeGreaterThan(0)
-    expect(experimentCsv(rows, flow, '1.0.0')).toMatch(/\n18,12,gradientFlow k=3,random,\d+,\d+,0,0,[\d.]+,stuck,false,4.7,\d+,found\n/)
+    expect(experimentCsv(rows, flow, '1.0.0')).toMatch(/\n18,12,gradientFlow k=3,random,\d+,\d+,0,0,[\d.]+,stuck,false,4.7,\d+,found,\n/)
   })
 
   it('sweeps the average degree at a fixed size', () => {
@@ -300,6 +302,52 @@ describe('experiment', () => {
     expect(peak.peak).toBeLessThanOrEqual(5.5)
     expect(peak.left!.ratio).toBeGreaterThan(1)
     expect(peak.right!.ratio).toBeGreaterThan(1)
+  })
+
+  it('re-checks every none with an independent exact method, reusing a series that already ran it', () => {
+    const both: ExperimentConfig = {
+      ...config,
+      maxN: 30,
+      minN: 20,
+      samples: 6,
+      series: [
+        { algorithmId: 'backtracking', k: 3 },
+        { algorithmId: 'divideAndConquer', k: 3 },
+        { algorithmId: 'backtracking', k: 3, heuristic: true },
+      ],
+    }
+    const rows = [...runExperiment(both, findAlgorithm)]
+    const negatives = rows.filter((r) => r.result === 'none')
+    expect(negatives.length).toBeGreaterThan(10)
+    // Small weddings: every negative is confirmed, none disagrees.
+    expect(negatives.every((r) => r.negativeCheck === 'none')).toBe(true)
+    expect(rows.filter((r) => r.result !== 'none').every((r) => r.negativeCheck === null)).toBe(true)
+    for (let s = 0; s < 3; s++) {
+      const c = negativeChecks(rows, s)
+      expect(c.confirmed + c.unchecked + c.disagreements.length).toBe(c.negatives)
+      expect(c.disagreements).toEqual([])
+    }
+    // Checking off: no column value.
+    const off = [...runExperiment({ ...both, checkNegatives: false }, findAlgorithm)]
+    expect(off.every((r) => r.negativeCheck === null)).toBe(true)
+  })
+
+  it('reports a wrong "no plan" as a disagreement', () => {
+    // A broken method that always claims there is no plan.
+    const liar: Algorithm = {
+      ...findAlgorithm('backtracking')!,
+      id: 'liar',
+      *run() {
+        yield { type: 'done', result: 'none' }
+      },
+    }
+    const find = (id: string) => (id === 'liar' ? liar : findAlgorithm(id))
+    const easy: ExperimentConfig = { ...config, maxN: 12, samples: 3, averageDegree: 1.5, series: [{ algorithmId: 'liar', k: 3 }] }
+    const rows = [...runExperiment(easy, find)]
+    const c = negativeChecks(rows, 0)
+    expect(c.negatives).toBe(rows.length)
+    expect(c.disagreements.length).toBe(rows.length)
+    expect(experimentCsv(rows, easy, '1.0.0')).toMatch(/\n12,3,liar k=3,random,0,0,0,0,[\d.]+,none,false,1.5,0,,found\n/)
   })
 
   it('rejects series an algorithm cannot run', () => {

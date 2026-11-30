@@ -1,5 +1,6 @@
 import { DEFAULT_STEP_LIMIT, type Algorithm, type SolverResult } from '../algorithms/events'
-import { runToEnd } from '../algorithms/runner'
+import { runToEnd, type RunSummary } from '../algorithms/runner'
+import { isValidSeatingPlan } from '../algorithms/verify'
 import { DIFFICULTY_DEGREE, generateWedding, type Structure } from '../model/generator'
 import { SPECTRAL_MAX_GUESTS } from '../model/spectral'
 
@@ -37,6 +38,11 @@ export interface ExperimentConfig {
    * series at the larger sizes (they would only repeat the limit).
    */
   stopAfterWall: boolean
+  /**
+   * Re-check every `none` of an exact method with a second exact method written independently
+   * (NEGATIVE_CHECKER), within the same step limit.
+   */
+  checkNegatives: boolean
   series: ExperimentSeries[]
 }
 
@@ -52,6 +58,18 @@ export const DEGREE_SWEEP = Array.from({ length: 21 }, (_, i) => 2 + i / 4)
 
 /** Exact method used to cross-check every `stuck` verdict of a one-sided method. */
 export const CROSS_CHECK = { algorithmId: 'backtracking', heuristic: true }
+
+/**
+ * The independent exact method that re-checks a `none`. Backtracking (with or without DSATUR),
+ * spectral ordering (backtracking in another order) and propagation are checked by divide and
+ * conquer, which shares no search code with them; divide and conquer is checked by backtracking
+ * with DSATUR.
+ */
+export function negativeCheckerFor(algorithmId: string): { algorithmId: string; heuristic: boolean } {
+  return algorithmId === 'divideAndConquer'
+    ? { algorithmId: 'backtracking', heuristic: true }
+    : { algorithmId: 'divideAndConquer', heuristic: false }
+}
 
 export interface ExperimentRow {
   n: number
@@ -78,6 +96,12 @@ export interface ExperimentRow {
    * (`found` = a plan existed and the continuous method missed it). Null otherwise.
    */
   crossCheck: SolverResult | null
+  /**
+   * For a `none` of an exact method: the independent checker's verdict on the same wedding
+   * (`none` agrees, `limit` = could not be checked, `found` = a verified plan: a disagreement).
+   * Null otherwise.
+   */
+  negativeCheck: SolverResult | null
 }
 
 export const DEFAULT_EXPERIMENT: Omit<ExperimentConfig, 'series'> = {
@@ -92,6 +116,7 @@ export const DEFAULT_EXPERIMENT: Omit<ExperimentConfig, 'series'> = {
   heuristic: false,
   stepLimit: DEFAULT_STEP_LIMIT,
   stopAfterWall: true,
+  checkNegatives: true,
 }
 
 export const MIN_EXPERIMENT_N = 6
@@ -171,13 +196,21 @@ export function* runExperiment(
     for (let i = 0; i < config.samples; i++) {
       const seed = config.baseSeed + i
       const wedding = generateWedding({ n, averageDegree: degree, seed, structure: config.structure })
-      for (let s = 0; s < config.series.length; s++) {
-        if (!active[s]) continue
+      // Every run on this wedding by (algorithm, heuristic, tables): a checker that is also a series
+      // of this experiment reuses the series' verdict instead of running twice.
+      const verdicts = new Map<string, SolverResult>()
+      const runKey = (id: string, heuristic: boolean, k: number) => `${id}|${heuristic}|${k}`
+      const summaries: (RunSummary | null)[] = config.series.map((series, s) => {
+        if (!active[s]) return null
+        const heuristic = series.heuristic ?? config.heuristic
         // `ms` includes any setup the run does (e.g. the eigendecomposition); `events` never does.
-        const summary = runToEnd(algorithms[s], wedding, config.series[s].k, {
-          heuristic: config.series[s].heuristic ?? config.heuristic,
-          stepLimit: config.stepLimit,
-        })
+        const summary = runToEnd(algorithms[s], wedding, series.k, { heuristic, stepLimit: config.stepLimit })
+        verdicts.set(runKey(series.algorithmId, Boolean(heuristic && algorithms[s].usesHeuristic), series.k), summary.result)
+        return summary
+      })
+      for (let s = 0; s < config.series.length; s++) {
+        const summary = summaries[s]
+        if (!summary) continue
         const setup = algorithms[s].setupCost?.(wedding) ?? 0
         // A stuck verdict says nothing about existence: settle it with an exact method (not timed).
         const crossCheck =
@@ -187,6 +220,24 @@ export function* runExperiment(
                 stepLimit: config.stepLimit,
               }).result
             : null
+        // A `none` is a claim about every possible seating: re-check it with independent code.
+        let negativeCheck: SolverResult | null = null
+        if (summary.result === 'none' && config.checkNegatives && !algorithms[s].oneSided) {
+          const checker = negativeCheckerFor(config.series[s].algorithmId)
+          const key = runKey(checker.algorithmId, checker.heuristic, config.series[s].k)
+          negativeCheck = verdicts.get(key) ?? null
+          if (negativeCheck === null) {
+            const check = runToEnd(findAlgorithm(checker.algorithmId)!, wedding, config.series[s].k, {
+              heuristic: checker.heuristic,
+              stepLimit: config.stepLimit,
+            })
+            if (check.result === 'found' && !isValidSeatingPlan(wedding, check.plan, config.series[s].k)) {
+              throw new Error(`${checker.algorithmId} returned an invalid plan (n=${n}, seed=${seed}, d=${degree})`)
+            }
+            negativeCheck = check.result
+            verdicts.set(key, negativeCheck)
+          }
+        }
         const row: ExperimentRow = {
           n,
           degree,
@@ -198,6 +249,7 @@ export function* runExperiment(
           setup,
           iterations: summary.iterations,
           crossCheck,
+          negativeCheck,
           ms: summary.ms,
           result: summary.result,
         }
@@ -308,8 +360,9 @@ export function experimentCsv(rows: ExperimentRow[], config: ExperimentConfig, v
     `# capped=true: the run hit the step limit, so its events are a lower bound, not a finished count`,
     `# setup: one-off work before the first step (Jacobi rotations of the eigendecomposition, each O(n) operations; 0 for methods without setup); not included in events; ms includes its time`,
     `# stuck: a one-sided method (gradient flow) stopped without a plan; it says nothing about whether one exists`,
+    `# negative_check: ${config.checkNegatives ? 'every none of an exact method re-checked by an independent exact method (divideAndConquer; for divideAndConquer itself, backtracking with heuristic), same step limit' : 'off'}; none = agrees, limit = could not be checked, found = disagreement (a verified plan)`,
     `# cross_check: verdict of ${CROSS_CHECK.algorithmId} (heuristic ${CROSS_CHECK.heuristic}, same step limit) on every stuck run; found = a plan existed and was missed`,
-    'n,seed,algorithm,structure,events,undos,splits,setup,ms,result,capped,degree,iterations,cross_check',
+    'n,seed,algorithm,structure,events,undos,splits,setup,ms,result,capped,degree,iterations,cross_check,negative_check',
     ...rows.map((r) =>
       [
         r.n,
@@ -326,6 +379,7 @@ export function experimentCsv(rows: ExperimentRow[], config: ExperimentConfig, v
         r.degree,
         r.iterations,
         r.crossCheck ?? '',
+        r.negativeCheck ?? '',
       ].join(','),
     ),
   ]
@@ -415,5 +469,26 @@ export function hardnessPeak(points: Pick<MedianPoint, 'n' | 'median' | 'capped'
       : null,
     left: side(top.n - span),
     right: side(cappedPoints.length ? cappedPoints[cappedPoints.length - 1].n + span : top.n + span),
+  }
+}
+
+/** How the `none` verdicts of one series held up against the independent checker. */
+export interface NegativeChecks {
+  negatives: number
+  /** The checker also found no plan. */
+  confirmed: number
+  /** The checker hit the step limit (or checking was off). */
+  unchecked: number
+  /** The checker found a verified plan: the `none` was wrong. */
+  disagreements: ExperimentRow[]
+}
+
+export function negativeChecks(rows: ExperimentRow[], series: number): NegativeChecks {
+  const negatives = rows.filter((r) => r.series === series && r.result === 'none')
+  return {
+    negatives: negatives.length,
+    confirmed: negatives.filter((r) => r.negativeCheck === 'none').length,
+    unchecked: negatives.filter((r) => r.negativeCheck !== 'none' && r.negativeCheck !== 'found').length,
+    disagreements: negatives.filter((r) => r.negativeCheck === 'found'),
   }
 }

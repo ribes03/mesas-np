@@ -9,6 +9,7 @@ import {
   flowOutcomes,
   hardnessPeak,
   medians,
+  negativeChecks,
   medianSetup,
   MIN_EXPERIMENT_N,
   type ExperimentConfig,
@@ -29,6 +30,7 @@ import { FlowOutcomes } from './FlowOutcomes'
 import { formatDuration } from './formatDuration'
 import { WallSummary, type EarlierWalls } from './WallSummary'
 import { PeakSummary, type EarlierPeaks } from './PeakSummary'
+import { NegativeCheckSummary } from './NegativeCheckSummary'
 
 export interface SeriesOption extends ExperimentSeries {
   label: string
@@ -115,6 +117,7 @@ export function Experiment({ seriesOptions, maxStepLimit, version }: ExperimentP
   const [sizeStep, setSizeStep] = useState(DEFAULT_EXPERIMENT.sizeStep)
   const [averageDegree, setAverageDegree] = useState(DEFAULT_EXPERIMENT.averageDegree)
   const [stopAfterWall, setStopAfterWall] = useState(DEFAULT_EXPERIMENT.stopAfterWall)
+  const [checkNegatives, setCheckNegatives] = useState(DEFAULT_EXPERIMENT.checkNegatives)
   const [samples, setSamples] = useState(DEFAULT_EXPERIMENT.samples)
   const [baseSeed, setBaseSeed] = useState(DEFAULT_EXPERIMENT.baseSeed)
   const [stepLimit, setStepLimit] = useState(DEFAULT_EXPERIMENT.stepLimit)
@@ -216,6 +219,7 @@ export function Experiment({ seriesOptions, maxStepLimit, version }: ExperimentP
       sizeStep,
       averageDegree,
       stopAfterWall,
+      checkNegatives,
       samples,
       baseSeed,
       stepLimit,
@@ -286,6 +290,20 @@ export function Experiment({ seriesOptions, maxStepLimit, version }: ExperimentP
     config && config.sweep === 'degree' && rows.length > 0
       ? chartSeries.flatMap((s) => (s.peak ? [{ key: s.key, label: s.label, peak: s.peak }] : []))
       : []
+  // Every exact series with its "no plan" verdicts and how the independent re-check went.
+  const negativeRows =
+    config && config.checkNegatives
+      ? config.series.flatMap((s, i) => {
+          const option = seriesOptions.find((o) => keyOf(o) === keyOf(s))
+          if (option?.oneSided) return []
+          return [{ key: keyOf(s), label: option?.label ?? keyOf(s), series: i, checks: negativeChecks(rows, i) }]
+        })
+      : []
+  const disagreementCount = negativeRows.reduce((a, r) => a + r.checks.disagreements.length, 0)
+  const nameOf = (algorithmId: string, heuristic: boolean) => {
+    const option = seriesOptions.find((o) => o.algorithmId === algorithmId && Boolean(o.heuristic) === heuristic)
+    return option ? option.label.replace(/,[^,]*$/, '') : algorithmId
+  }
   const wallRows =
     config && config.sweep === 'size' && rows.length > 0
       ? chartSeries.flatMap((s) =>
@@ -484,6 +502,15 @@ export function Experiment({ seriesOptions, maxStepLimit, version }: ExperimentP
             />
             <span>{t('experiment.stopAfterWall')}</span>
           </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={checkNegatives}
+              disabled={running}
+              onChange={(e) => setCheckNegatives(e.target.checked)}
+            />
+            <span>{t('experiment.checkNegatives')}</span>
+          </label>
           <div className="buttons">
             {running ? (
               <button type="button" onClick={cancel}>
@@ -524,6 +551,11 @@ export function Experiment({ seriesOptions, maxStepLimit, version }: ExperimentP
           {error && (
             <p className="error" role="alert">
               {t('experiment.workerFailed', { reason: error })}
+            </p>
+          )}
+          {disagreementCount > 0 && (
+            <p className="error" role="alert">
+              {t('experiment.disagreements', { count: formatNumber(disagreementCount) })}
             </p>
           )}
         </div>
@@ -587,6 +619,9 @@ export function Experiment({ seriesOptions, maxStepLimit, version }: ExperimentP
                 <WallSummary rows={wallRows} stepLimit={config.stepLimit} maxN={config.maxN} earlier={earlier} />
               )}
               {config && peakRows.length > 0 && <PeakSummary rows={peakRows} n={config.maxN} earlier={earlierPeaks} />}
+              {config && negativeRows.length > 0 && (
+                <NegativeCheckSummary rows={negativeRows} config={config} nameOf={nameOf} />
+              )}
               {setupLines.length > 0 && (
                 <ul className="fits fits--setup">
                   {setupLines.map((line) => (

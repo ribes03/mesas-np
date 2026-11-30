@@ -1484,6 +1484,20 @@ h2.subhead {
   font-weight: 400;
 }
 
+.stress-table__bad {
+  color: var(--signal);
+  font-weight: 600;
+}
+
+.error ul {
+  margin: 0.3rem 0 0;
+  padding-left: 1.1rem;
+}
+
+.error p {
+  margin: 0;
+}
+
 .stress-table tbody th .legend__swatch {
   display: inline-block;
   vertical-align: middle;
