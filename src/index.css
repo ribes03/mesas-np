@@ -925,6 +925,43 @@ h2.subhead {
   }
 }
 
+.heat__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.8rem;
+  margin: 0.4rem 0;
+}
+
+.heat__time {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex: 1 1 14rem;
+}
+
+.heat__time span {
+  min-width: 5.5rem;
+  color: var(--ink);
+}
+
+.heat__time input {
+  flex: 1;
+}
+
+.heat__facts {
+  margin: 0.3rem 0;
+  padding-left: 1.1rem;
+}
+
+.heat__facts li {
+  margin: 0.15rem 0;
+}
+
+.spectral__heat .math {
+  white-space: normal;
+}
+
 /* ---------- Timeline and manual mode ---------- */
 
 .timeline {

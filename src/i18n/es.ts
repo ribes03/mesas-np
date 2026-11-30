@@ -270,6 +270,24 @@ export const es: Messages = {
   'spectral.thetaTitle': 'Theta de Lovász',
   'spectral.thetaBody':
     'El refuerzo natural es la función theta de Lovász $ϑ$, una cota calculada con programación semidefinida que siempre queda entre el número de clique y el número cromático, y es exacta en los grafos perfectos. Esta demo no la calcula: un resolvedor de programación semidefinida queda fuera de alcance.',
+  'heat.model':
+    'El calor fluye por las parejas enfadadas: $x(t) = e^{−tL} x(0)$, calculado en la base de autovectores, donde cada modo de autovalor $λ$ decae como $e^{−λt}$.',
+  'heat.clickPrompt': 'Haz clic en un invitado del salón para dejarle una unidad de calor.',
+  'heat.play': 'Reproducir difusión',
+  'heat.pause': 'Pausa',
+  'heat.restart': 'Volver a $t$ = 0',
+  'heat.time': '$t$ = {t}',
+  'heat.timeLabel': 'Tiempo de difusión',
+  'heat.source': 'Origen: **{name}**. Calor total {total} (se conserva). Los números de los invitados son porcentajes de la unidad.',
+  'heat.componentWhole':
+    'Los {size} invitados están conectados, así que el calor tiende a $1/|C|$ = {equilibrium} % cada uno (el modo de autovalor 0).',
+  'heat.componentPart':
+    'El calor se queda en la componente conexa del origen, de {size} invitados, y tiende allí a $1/|C|$ = {equilibrium} % cada uno (su modo de autovalor 0); los otros {others} invitados se quedan a 0 %.',
+  'heat.range': 'Escala de color estirada al rango actual en esa componente: de {min} % a {max} %.',
+  'heat.fiedler':
+    'La diferencia que más tarda en borrarse: el signo de calor − $1/|C|$ coincide con el corte de Fiedler de la componente en {agree} de {of} invitados (salvo intercambiar los lados).',
+  'heat.caption':
+    '$e^{−tL}$ reúne en un solo objeto el número $e$, la Laplaciana y una ecuación diferencial, $dx/dt = −Lx$. Se calcula en tiempo polinómico, así que, como las demás herramientas espectrales, da pistas, no el reparto exacto.',
   'hall.cutSide': '{name}: lado {side} del corte espectral',
   'hall.heatValue': '{name}: calor {percent} % de la unidad',
 }

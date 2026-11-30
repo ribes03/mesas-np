@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import {
   boundGrowth,
   BRUTE_FORCE_COMPLEXITY,
@@ -26,7 +26,14 @@ import { parseWeddingFile, seatingPlanToJson, weddingToDimacs, weddingToJson } f
 import { generateByDifficulty } from './model/generator'
 import { randomSeed } from './model/random'
 import { formatBigCount, searchSpaceSize } from './model/searchSpace'
-import { cutSides, SPECTRAL_MAX_GUESTS, spectrumAvailable, spectrumOf } from './model/spectral'
+import {
+  cutSides,
+  heatHorizon,
+  heatSnapshot,
+  SPECTRAL_MAX_GUESTS,
+  spectrumAvailable,
+  spectrumOf,
+} from './model/spectral'
 import { UNSEATED, type Wedding } from './model/types'
 import {
   MAX_GUESTS,
@@ -44,7 +51,9 @@ import { Counters } from './ui/Counters'
 import { downloadText } from './ui/download'
 import { Experiment, type SeriesOption } from './ui/Experiment'
 import { formatDuration } from './ui/formatDuration'
+import { displayGuestName } from './ui/guestName'
 import { Hall, type HallPaint } from './ui/Hall'
+import { HeatDiffusion } from './ui/HeatDiffusion'
 import { ImportExport } from './ui/ImportExport'
 import { math, toPlainText } from './ui/notation'
 import { RichText } from './ui/RichText'
@@ -54,6 +63,8 @@ import { Timeline } from './ui/Timeline'
 type Mode = 'idle' | 'playing' | 'solving'
 
 const DEFAULT_SPEED = 30
+/** Heat diffusion: seconds the animation takes from t = 0 to the horizon. */
+const HEAT_ANIMATION_SECONDS = 8
 /** Speed slider (0..100) to events per second, on a log scale; 100 means "as fast as possible". */
 const speedToRate = (speed: number) => (speed >= 100 ? Infinity : Math.round(10 ** (speed / 20)))
 /** Longest time spent applying events in one animation frame, so the page stays responsive. */
@@ -178,6 +189,17 @@ export default function App() {
   const [, rerender] = useReducer((x: number) => x + 1, 0)
   const [spectralOpen, setSpectralOpen] = useState(initialUrl.state.spectral)
   const [colouring, setColouring] = useState<HallColor>(initialUrl.state.color)
+  // Heat diffusion: a unit of heat on one guest, and the time t (opt-in, never autoplays).
+  const [heat, setHeat] = useState<{ wedding: Wedding | null; source: number | null; t: number }>(() => ({
+    wedding: null,
+    source: initialUrl.state.heatSource,
+    t: initialUrl.state.heatTime,
+  }))
+  const [heatPlaying, setHeatPlaying] = useState(false)
+  const heatTimeRef = useRef(heat.t)
+  useEffect(() => {
+    heatTimeRef.current = heat.t
+  }, [heat.t])
 
   const { n, k, difficulty, structure, seed, heuristic, stepLimit } = settings
   const importedWedding = imported?.wedding ?? null
@@ -185,6 +207,30 @@ export default function App() {
     () => importedWedding ?? generateByDifficulty(n, difficulty, seed, structure),
     [importedWedding, n, difficulty, seed, structure],
   )
+  // The heat belongs to one wedding (the one from the link at first); a new wedding clears it.
+  const heatValid =
+    heat.source !== null && heat.source < wedding.guests.length && (heat.wedding === null || heat.wedding === wedding)
+  const heatSource = heatValid ? heat.source : null
+  const heatHorizonT = useMemo(
+    () => (heatSource !== null && spectrumAvailable(wedding) ? heatHorizon(wedding, heatSource) : 1),
+    [wedding, heatSource],
+  )
+  // Heat animation: t grows with the square of the elapsed fraction, so the fast early spreading
+  // gets screen time; it stops at the horizon. Started only by the Play button.
+  useEffect(() => {
+    if (!heatPlaying) return
+    let frame = 0
+    const start = performance.now()
+    const from = Math.min(1, Math.sqrt(heatTimeRef.current / heatHorizonT))
+    const tick = () => {
+      const position = Math.min(1, from + (performance.now() - start) / 1000 / HEAT_ANIMATION_SECONDS)
+      setHeat((h) => ({ ...h, t: heatHorizonT * position * position }))
+      if (position >= 1) setHeatPlaying(false)
+      else frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [heatPlaying, heatHorizonT])
   const algorithm = resolveAlgorithm(settings.algorithm, k)
 
   const session: Session = useMemo(
@@ -280,6 +326,9 @@ export default function App() {
     lang: language,
     spectral: spectralOpen,
     color: colouring,
+    heatSource,
+    // While the animation runs the address bar is left alone (it would change on every frame).
+    heatTime: heatSource === null || heatPlaying ? 0 : heat.t,
   })
   const { search: urlSearch, hash: urlHash } = serializeUrlState(appState(0))
   useEffect(() => {
@@ -437,6 +486,61 @@ export default function App() {
   }
   let paint: HallPaint | null = null
   if (spectralOpen && !manualMode && colouring === 'cut' && sides) paint = { kind: 'cut', sides }
+  const heatOn = spectralOpen && !manualMode && colouring === 'heat' && spectrum !== null
+  const snapshot = heatOn && heatSource !== null ? heatSnapshot(wedding, spectrum, heatSource, heat.t) : null
+  if (snapshot && heatSource !== null) {
+    paint = {
+      kind: 'heat',
+      levels: snapshot.levels,
+      percents: Array.from(snapshot.heat, (x) => Math.max(0, x * 100)),
+      source: heatSource,
+    }
+  }
+  const dropHeat = (guest: number) => {
+    setHeatPlaying(false)
+    setHeat({ wedding, source: guest, t: 0 })
+  }
+  const playHeat = () => {
+    if (heatSource === null) return
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    // Start over from t = 0 when at the end; with reduced motion jump to the end instead of animating.
+    if (reduceMotion) {
+      setHeat((h) => ({ ...h, wedding, t: heatHorizonT }))
+      return
+    }
+    if (heat.t >= heatHorizonT * 0.999) {
+      heatTimeRef.current = 0
+      setHeat((h) => ({ ...h, wedding, t: 0 }))
+    }
+    setHeatPlaying(true)
+  }
+  const heatPanel = (
+    <HeatDiffusion
+      stats={{
+        sourceName: heatSource === null ? null : displayGuestName(wedding.guests[heatSource].name, t),
+        t: heat.t,
+        total: snapshot ? snapshot.heat.reduce((a, b) => a + b, 0) : 1,
+        componentSize: snapshot?.members.length ?? 0,
+        guests,
+        minPercent: snapshot ? Math.max(0, snapshot.min * 100) : 0,
+        maxPercent: snapshot ? snapshot.max * 100 : 0,
+        agreement: snapshot?.agreement ?? null,
+        agreementOf: snapshot?.agreementOf ?? 0,
+      }}
+      position={Math.min(1, Math.sqrt(heat.t / heatHorizonT))}
+      playing={heatPlaying}
+      onPosition={(position) => {
+        setHeatPlaying(false)
+        setHeat((h) => ({ ...h, wedding, t: heatHorizonT * position * position }))
+      }}
+      onPlay={playHeat}
+      onPause={() => setHeatPlaying(false)}
+      onRestart={() => {
+        setHeatPlaying(false)
+        setHeat((h) => ({ ...h, wedding, t: 0 }))
+      }}
+    />
+  )
 
   const lastEvent = player.lastEvent()
   const activeGuest = manualMode ? null : lastEvent && 'guest' in lastEvent ? lastEvent.guest : null
@@ -556,7 +660,7 @@ export default function App() {
               plan={plan}
               activeGuest={activeGuest}
               conflict={manualMode ? null : player.lastConflict}
-              onGuestClick={manualMode ? clickGuest : undefined}
+              onGuestClick={manualMode ? clickGuest : heatOn ? dropHeat : undefined}
               overlay={mode === 'solving' ? t('app.solving') : null}
             groups={manualMode ? null : (player.splitStack[0]?.groups ?? null)}
             currentGroup={manualMode ? -1 : (player.splitStack[0]?.current ?? -1)}
@@ -615,6 +719,7 @@ export default function App() {
               colouring={colouring}
               onColouring={setColouring}
               manualMode={manualMode}
+              heat={heatPanel}
             />
           </div>
 

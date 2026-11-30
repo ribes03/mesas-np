@@ -316,3 +316,61 @@ export function componentFiedler(wedding: Wedding, members: number[]): { value: 
   normalizeSign(vector)
   return { value: Math.max(0, decomposition.values[1]), vector }
 }
+
+/** One frame of heat diffusion from a unit of heat on `source`, with what the panel reports. */
+export interface HeatSnapshot {
+  heat: Float64Array
+  /** Heat rescaled to 0..1 over the current range inside the source's component (0 outside). */
+  levels: Float64Array
+  /** The source's connected component. */
+  members: number[]
+  min: number
+  max: number
+  /** Guests whose sign of (heat − 1/|C|) matches the component's Fiedler cut, up to swapping sides. */
+  agreement: number | null
+  /** Component guests on either side of the cut (the agreement is counted over them). */
+  agreementOf: number
+}
+
+/**
+ * Time by which heat has nearly settled in the source's component: 5 / λ₂ of that component
+ * (the slowest mode has then decayed to e⁻⁵ ≈ 0.7 %). 1 for a guest with no feuds.
+ */
+export function heatHorizon(wedding: Wedding, source: number): number {
+  const members = connectedComponents(wedding).find((c) => c.includes(source)) ?? [source]
+  const fiedler = componentFiedler(wedding, members)
+  return fiedler && fiedler.value > 1e-9 ? 5 / fiedler.value : 1
+}
+
+export function heatSnapshot(wedding: Wedding, spectrum: Spectrum, source: number, t: number): HeatSnapshot {
+  const heat = heatAt(spectrum, source, t)
+  const members = connectedComponents(wedding).find((c) => c.includes(source)) ?? [source]
+  let min = Infinity
+  let max = -Infinity
+  for (const g of members) {
+    min = Math.min(min, heat[g])
+    max = Math.max(max, heat[g])
+  }
+  const levels = new Float64Array(heat.length)
+  const span = max - min
+  for (const g of members) levels[g] = span > 1e-15 ? (heat[g] - min) / span : 0.5
+
+  let agreement: number | null = null
+  let agreementOf = 0
+  const fiedler = componentFiedler(wedding, members)
+  if (fiedler && t > 0) {
+    const sides = cutSides(fiedler.vector)
+    const mean = 1 / members.length
+    let same = 0
+    let opposite = 0
+    for (const g of members) {
+      if (sides[g] === 0) continue
+      agreementOf++
+      const deviation = Math.sign(heat[g] - mean)
+      if (deviation === sides[g]) same++
+      else if (deviation === -sides[g]) opposite++
+    }
+    agreement = Math.max(same, opposite)
+  }
+  return { heat, levels, members, min, max, agreement, agreementOf }
+}

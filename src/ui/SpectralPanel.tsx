@@ -34,7 +34,7 @@ interface SpectralPanelProps {
   /** Hall colourings are ignored in manual mode (the tables must stay visible). */
   manualMode: boolean
   /** The heat-diffusion controls, shown when colouring by heat. */
-  heat?: ReactNode
+  heat: ReactNode
 }
 
 /**
@@ -132,7 +132,7 @@ export function SpectralPanel({
           <div className="field spectral__colouring">
             <span>{t('spectral.colourBy')}</span>
             <div className="segmented" role="radiogroup" aria-label={t('spectral.colourBy')}>
-              {HALL_COLORS.filter((c) => c !== 'heat' || heat !== undefined).map((c) => (
+              {HALL_COLORS.map((c) => (
                 <button
                   key={c}
                   type="button"

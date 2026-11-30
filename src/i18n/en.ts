@@ -271,6 +271,24 @@ export const en = {
   'spectral.thetaTitle': 'Lovász theta',
   'spectral.thetaBody':
     'The natural strengthening is the Lovász theta function $ϑ$, a bound computed by semidefinite programming that always lies between the clique number and the chromatic number, and is exact for perfect graphs. This demo does not compute it: a semidefinite-programming solver is out of scope.',
+  'heat.model':
+    'Heat flows along feuding pairs: $x(t) = e^{−tL} x(0)$, computed in the eigenbasis, where each mode with eigenvalue $λ$ decays as $e^{−λt}$.',
+  'heat.clickPrompt': 'Click a guest in the hall to drop one unit of heat on them.',
+  'heat.play': 'Play diffusion',
+  'heat.pause': 'Pause',
+  'heat.restart': 'Back to $t$ = 0',
+  'heat.time': '$t$ = {t}',
+  'heat.timeLabel': 'Diffusion time',
+  'heat.source': 'Source: **{name}**. Total heat {total} (it is conserved). Numbers in the guests are percent of the unit.',
+  'heat.componentWhole':
+    'All {size} guests are connected, so heat tends to $1/|C|$ = {equilibrium}% each (the eigenvalue-0 mode).',
+  'heat.componentPart':
+    'Heat stays in the source’s connected component of {size} guests and tends to $1/|C|$ = {equilibrium}% each there (its eigenvalue-0 mode); the other {others} guests stay at 0%.',
+  'heat.range': 'Colour scale stretched to the current range in that component: {min}% to {max}%.',
+  'heat.fiedler':
+    'Slowest difference to fade: the sign of heat − $1/|C|$ matches the Fiedler cut of the component for {agree} of {of} guests (up to swapping sides).',
+  'heat.caption':
+    '$e^{−tL}$ puts the number $e$, the Laplacian and a differential equation, $dx/dt = −Lx$, into one object. It is computed in polynomial time, so like the other spectral tools it gives hints, not the exact seating plan.',
   'hall.cutSide': '{name}: side {side} of the spectral cut',
   'hall.heatValue': '{name}: heat {percent}% of the unit',
 }

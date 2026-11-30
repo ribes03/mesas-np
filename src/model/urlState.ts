@@ -34,6 +34,10 @@ export interface AppState {
   spectral: boolean
   /** What the hall colours guests by (spectral view). */
   color: HallColor
+  /** Heat diffusion: guest holding the unit of heat at t = 0 (index from 0), or null. */
+  heatSource: number | null
+  /** Heat diffusion: the time t shown. */
+  heatTime: number
 }
 
 export type HallColor = 'tables' | 'cut' | 'heat'
@@ -59,6 +63,8 @@ export const DEFAULT_STATE: AppState = {
   lang: null,
   spectral: false,
   color: 'tables',
+  heatSource: null,
+  heatTime: 0,
 }
 
 function readInt(params: URLSearchParams, key: string, min: number, max: number): number | undefined {
@@ -99,6 +105,9 @@ export function parseUrlState(search: string, hash: string): { state: AppState; 
   if (color && (HALL_COLORS as string[]).includes(color)) state.color = color as HallColor
   // A colouring other than tables only exists inside the spectral view, so it opens it.
   state.spectral = params.get('spectral') === '1' || state.color !== 'tables'
+  state.heatSource = readInt(params, 'heat', 0, MAX_GUESTS - 1) ?? null
+  const heatTime = Number(params.get('heatTime'))
+  state.heatTime = Number.isFinite(heatTime) && heatTime > 0 && heatTime <= 1e6 ? heatTime : 0
 
   const fragment = new URLSearchParams(hash.replace(/^#/, ''))
   const encoded = fragment.get('wedding')
@@ -137,6 +146,10 @@ export function serializeUrlState(state: AppState): SerializedUrl {
   if (state.lang) params.set('lang', state.lang)
   if (state.spectral) params.set('spectral', '1')
   if (state.spectral && state.color !== 'tables') params.set('color', state.color)
+  if (state.spectral && state.color === 'heat' && state.heatSource !== null) {
+    params.set('heat', String(state.heatSource))
+    if (state.heatTime > 0) params.set('heatTime', String(Number(state.heatTime.toPrecision(4))))
+  }
 
   let hash = ''
   let weddingIncluded = true

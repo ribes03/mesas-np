@@ -113,7 +113,7 @@ function HallView({
       const step = heatStep(paint.levels[i])
       return {
         fill: `var(--heat-${step})`,
-        mark: String(Math.round(paint.percents[i])),
+        mark: formatNumber(paint.percents[i], paint.percents[i] < 9.95 ? 1 : 0),
         ink: step >= 4 ? 'var(--field)' : 'var(--ink)',
       }
     }
@@ -239,7 +239,7 @@ function HallView({
                     x={x}
                     y={y}
                     className="guest__table"
-                    fontSize={nodeRadius * (mark.length > 2 ? 0.7 : 0.95)}
+                    fontSize={nodeRadius * (mark.length > 2 ? 0.62 : 0.95)}
                     style={{ fill: ink }}
                   >
                     {mark}

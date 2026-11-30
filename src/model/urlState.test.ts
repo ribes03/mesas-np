@@ -60,6 +60,16 @@ describe('URL state', () => {
     expect(parseUrlState('?color=rainbow', '').state).toMatchObject({ spectral: false, color: 'tables' })
   })
 
+  it('carries the heat source and time only with the heat colouring', () => {
+    const state = { ...DEFAULT_STATE, spectral: true, color: 'heat' as const, heatSource: 4, heatTime: 12.34567 }
+    const { search } = serializeUrlState(state)
+    expect(search).toContain('heat=4')
+    expect(search).toContain('heatTime=12.35')
+    expect(parseUrlState(search, '').state).toMatchObject({ color: 'heat', heatSource: 4, heatTime: 12.35 })
+    expect(serializeUrlState({ ...state, color: 'cut' }).search).not.toContain('heat')
+    expect(parseUrlState('?color=heat&heat=999&heatTime=-1', '').state).toMatchObject({ heatSource: null, heatTime: 0 })
+  })
+
   it('ignores invalid values', () => {
     const { state } = parseUrlState('?n=999&k=7&difficulty=nope&seed=-1&step=x&lang=fr', '')
     expect(state.lang).toBeNull()

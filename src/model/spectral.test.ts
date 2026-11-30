@@ -8,6 +8,8 @@ import {
   cutSides,
   fiedlerOrder,
   heatAt,
+  heatHorizon,
+  heatSnapshot,
   hoffmanBound,
   jacobiEigen,
   laplacianMatrix,
@@ -195,5 +197,30 @@ describe('heat diffusion', () => {
     let same = 0
     for (const g of members) if (Math.sign(heat[g] - mean) === sides[g]) same++
     expect(Math.max(same, members.length - same)).toBe(members.length)
+  })
+})
+
+describe('heat snapshot', () => {
+  it('rescales heat inside the source component and agrees with the Fiedler cut once settled', () => {
+    const wedding = generateWedding({ n: 18, averageDegree: 4.7, seed: 1, structure: 'clustered' })
+    const spectrum = spectrumOf(wedding)
+    const horizon = heatHorizon(wedding, 0)
+    const early = heatSnapshot(wedding, spectrum, 0, 0)
+    expect(early.levels[0]).toBe(1)
+    expect(early.agreement).toBeNull()
+    const late = heatSnapshot(wedding, spectrum, 0, horizon)
+    expect(Math.min(...late.levels)).toBeCloseTo(0, 12)
+    expect(Math.max(...late.levels)).toBeCloseTo(1, 12)
+    expect(late.agreement).toBe(late.agreementOf)
+    expect(late.agreementOf).toBe(18)
+  })
+
+  it('keeps heat inside a guest with no feuds', () => {
+    const wedding = makeWedding(names(4), [[1, 2]])
+    expect(heatHorizon(wedding, 0)).toBe(1)
+    const snap = heatSnapshot(wedding, spectrumOf(wedding), 0, 3)
+    expect(snap.members).toEqual([0])
+    expect(snap.heat[0]).toBeCloseTo(1, 12)
+    expect(snap.agreement).toBeNull()
   })
 })
