@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { exponentialFit, fitGrowth, linearFit, MIN_FIT_SIZES } from './fit'
+import { exponentialFit, fitGrowth, linearFit, MIN_FIT_SIZES, wallShift } from './fit'
 
 describe('linearFit', () => {
   it('recovers the slope of y = a·n', () => {
@@ -67,5 +67,19 @@ describe('fitGrowth', () => {
     expect(MIN_FIT_SIZES).toBe(4)
     const points = [exp(6), exp(8), exp(10), exp(12, true), exp(14, true)]
     expect(fitGrowth(points, 'exponential')).toEqual({ status: 'tooFewSizes', sizes: 3 })
+  })
+})
+
+describe('wallShift', () => {
+  it('turns a 10× larger limit into ln 10 / ln b more guests', () => {
+    expect(wallShift(10)).toBeCloseTo(1, 10)
+    expect(wallShift(Math.sqrt(10))).toBeCloseTo(2, 10)
+    expect(wallShift(1.2)).toBeCloseTo(12.63, 2)
+    expect(wallShift(2, 4)).toBeCloseTo(2, 10)
+  })
+
+  it('says nothing when there is no growth', () => {
+    expect(wallShift(1)).toBeNaN()
+    expect(wallShift(0.9)).toBeNaN()
   })
 })

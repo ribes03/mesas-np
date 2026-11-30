@@ -16,7 +16,7 @@ import {
   type Sweep,
   type Wall,
 } from '../experiment/runExperiment'
-import { fitGrowth, MIN_FIT_SIZES } from '../experiment/fit'
+import { fitGrowth, MIN_FIT_SIZES, type GrowthFit } from '../experiment/fit'
 import { useI18n } from '../i18n'
 import { math } from './notation'
 import { RichText } from './RichText'
@@ -25,6 +25,7 @@ import { downloadText } from './download'
 import { ExperimentChart, type ChartSeries } from './ExperimentChart'
 import { FlowOutcomes } from './FlowOutcomes'
 import { formatDuration } from './formatDuration'
+import { WallSummary, type EarlierWalls } from './WallSummary'
 
 export interface SeriesOption extends ExperimentSeries {
   label: string
@@ -56,7 +57,19 @@ const SERIES_COLORS = [
 ]
 
 /** A chart series plus what the text under the chart says about its wall. */
-type SeriesView = ChartSeries & { wallInfo: Wall | null; maxGuests: number | null }
+type SeriesView = ChartSeries & { key: string; wallInfo: Wall | null; maxGuests: number | null; growth: GrowthFit }
+
+/** A finished run, kept so the next one can be compared with it (walls at another step limit). */
+interface PastRun {
+  config: ExperimentConfig
+  walls: Map<string, Wall>
+}
+
+/** Same weddings and series, only the step limit (and the stop-after-wall switch) may differ. */
+function sameExceptLimit(a: ExperimentConfig, b: ExperimentConfig): boolean {
+  const strip = (c: ExperimentConfig) => JSON.stringify({ ...c, stepLimit: 0, stopAfterWall: false })
+  return strip(a) === strip(b)
+}
 
 type Status = 'idle' | 'running' | 'finished' | 'cancelled' | 'failed'
 
@@ -102,11 +115,81 @@ export function Experiment({ seriesOptions, maxStepLimit, version }: ExperimentP
   const [rows, setRows] = useState<ExperimentRow[]>([])
   const [config, setConfig] = useState<ExperimentConfig | null>(null)
   const worker = useRef<Worker | null>(null)
+  const [history, setHistory] = useState<PastRun[]>([])
 
   useEffect(() => () => worker.current?.terminate(), [])
 
+  const chartSeries: SeriesView[] = useMemo(() => {
+    if (!config) return []
+    const points = medians(rows, config.series.length, config.sweep)
+    return config.series.flatMap((s, i) => {
+      const option = seriesOptions.find((o) => keyOf(o) === keyOf(s))
+      // One-sided methods have no meaningful step growth: they get their own outcome chart below.
+      if (option?.oneSided) return []
+      // Only sizes below the wall (the first capped median) are fitted (see fitGrowth).
+      const growth = fitGrowth(points[i], option?.kind ?? 'exponential')
+      const wall = config.sweep === 'size' ? findWall(points[i]) : null
+      let fit: ChartSeries['fit'] = null
+      let fitText: string
+      if (config.sweep === 'degree') {
+        fitText = t('experiment.noFitSweep')
+      } else if (growth.status === 'tooFewSizes') {
+        fitText = t('experiment.noFit', { sizes: growth.sizes, min: MIN_FIT_SIZES })
+      } else {
+        const formula =
+          growth.kind === 'linear'
+            ? t('experiment.fitLinear', { a: formatNumber(growth.a, 2) })
+            : t('experiment.fitExponential', {
+                c: formatCoefficient(growth.c, formatNumber),
+                b: formatNumber(growth.b, 2),
+              })
+        fitText = t('experiment.fitScope', { fit: formula, sizes: growth.sizes, from: growth.minN, to: growth.maxN })
+        const g = growth
+        fit = { at: g.kind === 'linear' ? (x) => g.a * x : (x) => g.c * g.b ** x, maxN: g.maxN }
+      }
+      return [{
+        label: `${option?.label ?? keyOf(s)} · ${option?.notation.startsWith('O(') ? math(option.notation) : (option?.notation ?? '')}`,
+        color: SERIES_COLORS[i % SERIES_COLORS.length],
+        points: points[i].map((p) => ({ x: p.n, y: p.median, limited: p.limited, runs: p.runs, capped: p.capped })),
+        fit,
+        fitText,
+        wall: wall?.wall ?? null,
+        wallInfo: wall,
+        maxGuests: option?.maxGuests ?? null,
+        growth,
+        key: keyOf(s),
+      }]
+    })
+  }, [rows, config, seriesOptions, t, formatNumber])
+
+  // Gradient flow and any other one-sided method: where it reaches a plan and where it gets stuck.
+  const outcomeViews = useMemo(() => {
+    if (!config) return []
+    return config.series.flatMap((s, i) => {
+      const option = seriesOptions.find((o) => keyOf(o) === keyOf(s))
+      if (!option?.oneSided) return []
+      return [{ key: keyOf(s), label: option.label, outcomes: flowOutcomes(rows, i, config.sweep) }]
+    })
+  }, [rows, config, seriesOptions])
+
+  // One-off setup work (e.g. the eigendecomposition of spectral ordering), counted apart from steps.
+  const setupLines: string[] = useMemo(() => {
+    if (!config) return []
+    const setups = medianSetup(rows, config.series.length)
+    return config.series.flatMap((s, i) => {
+      if (!(setups[i] > 0)) return []
+      const option = seriesOptions.find((o) => keyOf(o) === keyOf(s))
+      return [t('experiment.setup', { series: option?.label ?? keyOf(s), rotations: formatNumber(setups[i]) })]
+    })
+  }, [rows, config, seriesOptions, t, formatNumber])
+
   const start = () => {
     worker.current?.terminate()
+    // Keep the finished run, so this one can show how far each wall moved with another step limit.
+    if (status === 'finished' && config) {
+      const walls = new Map(chartSeries.flatMap((s) => (s.wallInfo ? [[s.key, s.wallInfo] as const] : [])))
+      setHistory((past) => [...past.slice(-7), { config, walls }])
+    }
     const next: ExperimentConfig = {
       ...DEFAULT_EXPERIMENT,
       minN: Math.min(minN, maxN),
@@ -160,94 +243,38 @@ export function Experiment({ seriesOptions, maxStepLimit, version }: ExperimentP
     setStatus('cancelled')
   }
 
-  const chartSeries: SeriesView[] = useMemo(() => {
-    if (!config) return []
-    const points = medians(rows, config.series.length, config.sweep)
-    return config.series.flatMap((s, i) => {
-      const option = seriesOptions.find((o) => keyOf(o) === keyOf(s))
-      // One-sided methods have no meaningful step growth: they get their own outcome chart below.
-      if (option?.oneSided) return []
-      // Only sizes below the wall (the first capped median) are fitted (see fitGrowth).
-      const growth = fitGrowth(points[i], option?.kind ?? 'exponential')
-      const wall = config.sweep === 'size' ? findWall(points[i]) : null
-      let fit: ChartSeries['fit'] = null
-      let fitText: string
-      if (config.sweep === 'degree') {
-        fitText = t('experiment.noFitSweep')
-      } else if (growth.status === 'tooFewSizes') {
-        fitText = t('experiment.noFit', { sizes: growth.sizes, min: MIN_FIT_SIZES })
-      } else {
-        const formula =
-          growth.kind === 'linear'
-            ? t('experiment.fitLinear', { a: formatNumber(growth.a, 2) })
-            : t('experiment.fitExponential', {
-                c: formatCoefficient(growth.c, formatNumber),
-                b: formatNumber(growth.b, 2),
-              })
-        fitText = t('experiment.fitScope', { fit: formula, sizes: growth.sizes, from: growth.minN, to: growth.maxN })
-        const g = growth
-        fit = { at: g.kind === 'linear' ? (x) => g.a * x : (x) => g.c * g.b ** x, maxN: g.maxN }
-      }
-      return [{
-        label: `${option?.label ?? keyOf(s)} · ${option?.notation.startsWith('O(') ? math(option.notation) : (option?.notation ?? '')}`,
-        color: SERIES_COLORS[i % SERIES_COLORS.length],
-        points: points[i].map((p) => ({ x: p.n, y: p.median, limited: p.limited, runs: p.runs, capped: p.capped })),
-        fit,
-        fitText,
-        wall: wall?.wall ?? null,
-        wallInfo: wall,
-        maxGuests: option?.maxGuests ?? null,
-      }]
-    })
-  }, [rows, config, seriesOptions, t, formatNumber])
-
-  // Gradient flow and any other one-sided method: where it reaches a plan and where it gets stuck.
-  const outcomeViews = useMemo(() => {
-    if (!config) return []
-    return config.series.flatMap((s, i) => {
-      const option = seriesOptions.find((o) => keyOf(o) === keyOf(s))
-      if (!option?.oneSided) return []
-      return [{ key: keyOf(s), label: option.label, outcomes: flowOutcomes(rows, i, config.sweep) }]
-    })
-  }, [rows, config, seriesOptions])
-
-  // One-off setup work (e.g. the eigendecomposition of spectral ordering), counted apart from steps.
-  const setupLines: string[] = useMemo(() => {
-    if (!config) return []
-    const setups = medianSetup(rows, config.series.length)
-    return config.series.flatMap((s, i) => {
-      if (!(setups[i] > 0)) return []
-      const option = seriesOptions.find((o) => keyOf(o) === keyOf(s))
-      return [t('experiment.setup', { series: option?.label ?? keyOf(s), rotations: formatNumber(setups[i]) })]
-    })
-  }, [rows, config, seriesOptions, t, formatNumber])
-
   const running = status === 'running'
   const percent = progress.total ? Math.round((100 * progress.done) / progress.total) : 0
   const timeLeft =
     running && lastPoint && progress.total > progress.done
       ? formatDuration(((progress.total - progress.done) * lastPoint.ms) / lastPoint.runs, formatNumber)
       : null
-  // What the step limit does to each step-based method: where its median run is first cut off.
-  const wallLines: string[] =
-    config && config.sweep === 'size'
-      ? chartSeries.flatMap((s) => {
-          const lines: string[] = []
-          const info = s.wallInfo
-          if (info?.wall != null) {
-            lines.push(
-              info.finishesUpTo != null
-                ? t('experiment.wallAt', { series: s.label, upTo: info.finishesUpTo, wall: info.wall })
-                : t('experiment.wallFromStart', { series: s.label, wall: info.wall }),
-            )
-          } else if (info?.lastMeasured != null) {
-            lines.push(t('experiment.noWall', { series: s.label, max: info.lastMeasured }))
-          }
-          if (s.maxGuests != null && config.maxN > s.maxGuests) {
-            lines.push(t('experiment.notRunAbove', { series: s.label, max: s.maxGuests }))
-          }
-          return lines
-        })
+  const earlier: EarlierWalls | null = useMemo(() => {
+    if (!config || config.sweep !== 'size') return null
+    const match = [...history]
+      .reverse()
+      .find((p) => p.config !== config && p.config.stepLimit !== config.stepLimit && sameExceptLimit(p.config, config))
+    return match ? { stepLimit: match.config.stepLimit, walls: match.walls } : null
+  }, [history, config])
+  const wallRows =
+    config && config.sweep === 'size' && rows.length > 0
+      ? chartSeries.flatMap((s) =>
+          s.wallInfo
+            ? [
+                {
+                  key: s.key,
+                  label: s.label,
+                  color: s.color,
+                  wall: s.wallInfo,
+                  maxGuests: s.maxGuests,
+                  fit:
+                    s.growth.status === 'fitted' && s.growth.kind === 'exponential'
+                      ? { b: s.growth.b, from: s.growth.minN, to: s.growth.maxN }
+                      : null,
+                },
+              ]
+            : [],
+        )
       : []
   const anyCapped = chartSeries.some((s) => s.points.some((p) => p.capped))
 
@@ -526,16 +553,8 @@ export function Experiment({ seriesOptions, maxStepLimit, version }: ExperimentP
                 ))}
               </ul>
               <p className="note">{t('experiment.fitNote')}</p>
-              {wallLines.length > 0 && (
-                <ul className="fits fits--wall">
-                  {wallLines.map((line) => (
-                    <li key={line}>
-                      <span>
-                        <RichText text={line} />
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+              {config && wallRows.length > 0 && (
+                <WallSummary rows={wallRows} stepLimit={config.stepLimit} maxN={config.maxN} earlier={earlier} />
               )}
               {setupLines.length > 0 && (
                 <ul className="fits fits--setup">

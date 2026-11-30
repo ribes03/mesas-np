@@ -1397,13 +1397,15 @@ h2.subhead {
 }
 
 /* Gradient flow outcomes in the Experiment */
-.flow-outcomes {
+.flow-outcomes,
+.stress-summary {
   margin-top: 1.6rem;
   border-top: 1px solid var(--ink);
   padding-top: 0.8rem;
 }
 
-.flow-outcomes h3 {
+.flow-outcomes h3,
+.stress-summary h3 {
   margin: 0 0 0.3rem;
   font-size: var(--text-md);
   font-weight: 600;
@@ -1413,7 +1415,8 @@ h2.subhead {
   margin: 0.3rem 0 0.6rem;
 }
 
-.flow-outcomes__table {
+.flow-outcomes__table,
+.stress-table {
   width: 100%;
   border-collapse: collapse;
   font-size: var(--text-sm);
@@ -1421,14 +1424,17 @@ h2.subhead {
 }
 
 .flow-outcomes__table th,
-.flow-outcomes__table td {
+.flow-outcomes__table td,
+.stress-table th,
+.stress-table td {
   padding: 0.22rem 0.45rem;
   border-bottom: 1px solid var(--hair);
   text-align: right;
   vertical-align: bottom;
 }
 
-.flow-outcomes__table thead th {
+.flow-outcomes__table thead th,
+.stress-table thead th {
   font-weight: 600;
   color: var(--ink-2);
   border-bottom: 1px solid var(--ink);
@@ -1445,10 +1451,43 @@ h2.subhead {
 }
 
 @media (max-width: 760px) {
-  .flow-outcomes__table {
+  .flow-outcomes__table,
+  .stress-table {
     display: block;
     overflow-x: auto;
   }
+}
+
+/* The wall summary: who reaches furthest at the chosen step limit */
+.stress-summary h4 {
+  margin: 0.9rem 0 0.2rem;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.stress-table {
+  margin: 0.6rem 0 0.3rem;
+}
+
+.stress-table caption {
+  caption-side: top;
+  text-align: left;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.03em;
+  color: var(--ink-2);
+  padding-bottom: 0.2rem;
+}
+
+.stress-table thead th:first-child,
+.stress-table tbody th {
+  text-align: left;
+  font-weight: 400;
+}
+
+.stress-table tbody th .legend__swatch {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 0.45rem;
 }
 
 /* ---------- Footer ---------- */

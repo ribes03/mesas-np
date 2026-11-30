@@ -69,3 +69,12 @@ export function fitGrowth(points: FitInput[], kind: 'polynomial' | 'exponential'
   const { c, b } = exponentialFit(usable)
   return { status: 'fitted', kind: 'exponential', c, b, sizes: usable.length, minN, maxN }
 }
+
+/**
+ * How many more guests a step limit `factor` times larger would buy if steps really grew as c·bⁿ:
+ * c·b^(n+Δ) = factor·c·bⁿ gives Δ = ln(factor) / ln(b). NaN when b ≤ 1 (no growth to speak of).
+ * It is an extrapolation of a fit, not a measurement.
+ */
+export function wallShift(b: number, factor = 10): number {
+  return b > 1 ? Math.log(factor) / Math.log(b) : NaN
+}
