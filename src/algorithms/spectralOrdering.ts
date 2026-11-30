@@ -1,4 +1,4 @@
-import { fiedlerOrder, spectrumAvailable, spectrumOf } from '../model/spectral'
+import { fiedlerOrder, SPECTRAL_MAX_GUESTS, spectrumAvailable, spectrumOf } from '../model/spectral'
 import { backtrackingRun } from './backtracking'
 import type { Algorithm } from './events'
 
@@ -18,6 +18,8 @@ export const spectralOrdering: Algorithm = {
   supports: (k) => k >= 1,
   usesHeuristic: true,
   experimentOptIn: true,
+  // Above the cap there is no Fiedler order: the Experiment does not run it there.
+  maxGuests: SPECTRAL_MAX_GUESTS,
   complexity: {
     notation: 'O(k^n)',
     kind: 'exponential',

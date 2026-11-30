@@ -433,16 +433,21 @@ export default function App() {
   // Every (algorithm, tables) pair the Experiment can chart, straight from the registry.
   const seriesOptions: SeriesOption[] = useMemo(() => {
     const defaults = defaultSeries(ALGORITHMS)
+    // Methods that use the heuristic come twice (without and with DSATUR), so both can be compared.
     return ALGORITHMS.flatMap((a) =>
-      TABLE_CHOICES.filter((k) => a.supports(k)).map((k) => ({
-        algorithmId: a.id,
-        k,
-        label: t('experiment.seriesLabel', { name: t(a.nameKey), k }),
-        notation: isProven(a.complexity) ? a.complexity.notation : t('bigO.noProvenBound'),
-        kind: a.complexity.kind,
-        oneSided: a.oneSided ?? false,
-        defaultOn: defaults.some((d) => d.algorithmId === a.id && d.k === k),
-      })),
+      TABLE_CHOICES.filter((k) => a.supports(k)).flatMap((k) =>
+        (a.usesHeuristic ? [false, true] : [undefined]).map((heuristic) => ({
+          algorithmId: a.id,
+          k,
+          heuristic,
+          label: t(heuristic ? 'experiment.seriesLabelDsatur' : 'experiment.seriesLabel', { name: t(a.nameKey), k }),
+          notation: isProven(a.complexity) ? a.complexity.notation : t('bigO.noProvenBound'),
+          kind: a.complexity.kind,
+          oneSided: a.oneSided ?? false,
+          maxGuests: a.maxGuests ?? null,
+          defaultOn: !heuristic && defaults.some((d) => d.algorithmId === a.id && d.k === k),
+        })),
+      ),
     )
   }, [t])
   const guests = wedding.guests.length
@@ -801,7 +806,6 @@ export default function App() {
 
         <Experiment
           seriesOptions={seriesOptions}
-          maxGuests={MAX_GUESTS}
           maxStepLimit={MAX_STEP_LIMIT}
           version={__APP_VERSION__}
         />

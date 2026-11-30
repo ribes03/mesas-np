@@ -568,6 +568,7 @@ input[type='range']:disabled::-moz-range-thumb {
 
 .field--row label {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
@@ -1351,6 +1352,36 @@ h2.subhead {
 .chart__axis {
   stroke: var(--ink);
   stroke-width: 1;
+}
+
+/* The step limit: a dotted ink rule with its value; runs above it were cut off. */
+.chart__limit line {
+  stroke: var(--ink-2);
+  stroke-width: 1;
+  stroke-dasharray: 1.5 3;
+}
+
+.chart__limit text {
+  fill: var(--ink-2);
+  font-size: 12px;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.03em;
+}
+
+/* The wall of a series: the first size whose median hit the limit, in the series ink.
+   Labels sit at the foot of the plot with a sheet halo so they read over lines and rules. */
+.chart__wall text {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  paint-order: stroke;
+  stroke: var(--sheet);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.fits--wall {
+  flex-direction: column;
+  gap: 0.25rem;
 }
 
 .chart-placeholder {

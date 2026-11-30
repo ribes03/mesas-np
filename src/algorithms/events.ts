@@ -75,6 +75,11 @@ export interface Algorithm {
    * The Experiment charts its outcomes instead of a growth fit and cross-checks every `stuck`.
    */
   oneSided?: boolean
+  /**
+   * Largest wedding the algorithm is run on in the Experiment (e.g. spectral ordering, whose
+   * eigendecomposition is capped at SPECTRAL_MAX_GUESTS). Above it the series is not run.
+   */
+  maxGuests?: number
   /** Whether the integration step dt changes anything for this algorithm. */
   usesStepSize?: boolean
   complexity: Complexity

@@ -55,6 +55,14 @@ describe('fitGrowth', () => {
     expect(fit.maxN).toBe(12)
   })
 
+  it('fits only below the wall, even if a larger size happens to finish', () => {
+    const points = [6, 8, 10, 12, 14].map((n) => exp(n)).concat([exp(16, true), { n: 18, median: 5, capped: false }])
+    const fit = fitGrowth(points, 'exponential')
+    if (fit.status !== 'fitted' || fit.kind !== 'exponential') throw new Error('expected an exponential fit')
+    expect(fit.b).toBeCloseTo(1.5, 10)
+    expect([fit.minN, fit.maxN, fit.sizes]).toEqual([6, 14, 5])
+  })
+
   it('refuses to fit with fewer than four usable sizes', () => {
     expect(MIN_FIT_SIZES).toBe(4)
     const points = [exp(6), exp(8), exp(10), exp(12, true), exp(14, true)]

@@ -11,6 +11,8 @@ import {
   medianSetup,
   flowOutcomes,
   DEGREE_SWEEP,
+  findWall,
+  seriesLabel,
   runExperiment,
   totalRuns,
   type ExperimentConfig,
@@ -30,6 +32,90 @@ describe('experiment', () => {
   it('uses sizes 6, 8, ... up to maxN', () => {
     expect(experimentSizes(12)).toEqual([6, 8, 10, 12])
     expect(experimentSizes(13)).toEqual([6, 8, 10, 12])
+    expect(experimentSizes(400, 100, 100)).toEqual([100, 200, 300, 400])
+    expect(experimentSizes(10, 7, 1)).toEqual([7, 8, 9, 10])
+  })
+
+  it('runs backtracking with and without DSATUR as separate series on the same weddings', () => {
+    const both: ExperimentConfig = {
+      ...config,
+      maxN: 30,
+      minN: 30,
+      samples: 3,
+      series: [
+        { algorithmId: 'backtracking', k: 3 },
+        { algorithmId: 'backtracking', k: 3, heuristic: true },
+      ],
+    }
+    const rows = [...runExperiment(both, findAlgorithm)]
+    const plain = rows.filter((r) => r.series === 0)
+    const dsatur = rows.filter((r) => r.series === 1)
+    expect(plain.map((r) => r.result)).toEqual(dsatur.map((r) => r.result))
+    // DSATUR needs far fewer steps on these hard weddings.
+    expect(dsatur.reduce((a, r) => a + r.events, 0)).toBeLessThan(plain.reduce((a, r) => a + r.events, 0) / 10)
+    expect(seriesLabel(both.series[1])).toBe('backtracking+dsatur k=3')
+    expect(experimentCsv(rows, both, '1.0.0')).toContain('\n30,1,backtracking+dsatur k=3,')
+  })
+
+  it('stops a series after its median hits the step limit at two sizes in a row', () => {
+    const wall: ExperimentConfig = {
+      ...config,
+      minN: 10,
+      maxN: 40,
+      sizeStep: 5,
+      samples: 3,
+      stepLimit: 3000,
+      series: [
+        { algorithmId: 'backtracking', k: 3 },
+        { algorithmId: 'backtracking', k: 3, heuristic: true },
+      ],
+    }
+    let skipped = 0
+    const points: number[] = []
+    const rows = [...runExperiment(wall, findAlgorithm, { onSkip: (r) => (skipped += r), onPoint: (x) => points.push(x) })]
+    expect(points).toEqual([10, 15, 20, 25, 30, 35, 40])
+    const plain = medians(rows, 2)[0]
+    const w = findWall(plain)
+    expect(w.wall).not.toBeNull()
+    // Two capped sizes, then nothing: the larger sizes were skipped.
+    const capped = plain.filter((p) => p.capped).map((p) => p.n)
+    expect(capped).toEqual([w.wall!, w.wall! + 5])
+    expect(plain.at(-1)!.n).toBe(w.wall! + 5)
+    expect(rows.length + skipped).toBe(totalRuns(wall))
+    expect(skipped).toBeGreaterThan(0)
+    // DSATUR kept running to the end.
+    expect(medians(rows, 2)[1].at(-1)!.n).toBe(40)
+    expect(experimentCsv(rows, wall, '1.0.0')).toContain('# stop after wall: yes')
+    // Without the option every run happens.
+    expect([...runExperiment({ ...wall, stopAfterWall: false }, findAlgorithm)]).toHaveLength(totalRuns(wall))
+  })
+
+  it('does not run spectral ordering above its size cap', () => {
+    const big: ExperimentConfig = {
+      ...config,
+      minN: 118,
+      maxN: 122,
+      sizeStep: 4,
+      samples: 1,
+      averageDegree: 2,
+      series: [{ algorithmId: 'spectralOrdering', k: 3 }, { algorithmId: 'divideAndConquer', k: 3 }],
+    }
+    let skipped = 0
+    const rows = [...runExperiment(big, findAlgorithm, { onSkip: (r) => (skipped += r) })]
+    expect(rows.filter((r) => r.series === 0).map((r) => r.n)).toEqual([118])
+    expect(rows.filter((r) => r.series === 1).map((r) => r.n)).toEqual([118, 122])
+    expect(skipped).toBe(1)
+  })
+
+  it('finds the wall: the first capped median, and the last finished size below it', () => {
+    const p = (n: number, capped: boolean) => ({ n, capped })
+    expect(findWall([p(6, false), p(8, false), p(10, true), p(12, false), p(14, true)])).toEqual({
+      wall: 10,
+      finishesUpTo: 8,
+      lastMeasured: 14,
+    })
+    expect(findWall([p(6, false), p(8, false)])).toEqual({ wall: null, finishesUpTo: 8, lastMeasured: 8 })
+    expect(findWall([p(6, true)])).toEqual({ wall: 6, finishesUpTo: null, lastMeasured: 6 })
   })
 
   it('defaults to propagation with 2 tables and backtracking with 3', () => {

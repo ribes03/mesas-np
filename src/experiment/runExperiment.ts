@@ -1,16 +1,24 @@
 import { DEFAULT_STEP_LIMIT, type Algorithm, type SolverResult } from '../algorithms/events'
 import { runToEnd } from '../algorithms/runner'
 import { DIFFICULTY_DEGREE, generateWedding, type Structure } from '../model/generator'
+import { SPECTRAL_MAX_GUESTS } from '../model/spectral'
 
 /** One curve of the chart: an algorithm run with a fixed number of tables. */
 export interface ExperimentSeries {
   algorithmId: string
   k: number
+  /**
+   * DSATUR on or off for this series alone, so backtracking with and without it can be compared
+   * on the same weddings. Unset: the config's `heuristic`.
+   */
+  heuristic?: boolean
 }
 
 export interface ExperimentConfig {
-  /** Sizes are 6, 8, 10, ... up to maxN. */
+  /** Sizes are minN, minN + sizeStep, … up to maxN (at most EXPERIMENT_MAX_N). */
+  minN: number
   maxN: number
+  sizeStep: number
   /** Weddings per size. Wedding i of each size uses seed baseSeed + i. */
   samples: number
   baseSeed: number
@@ -24,8 +32,18 @@ export interface ExperimentConfig {
   sweep: Sweep
   heuristic: boolean
   stepLimit: number
+  /**
+   * Size sweep only: once a series' median hits the step limit at two sizes in a row, skip that
+   * series at the larger sizes (they would only repeat the limit).
+   */
+  stopAfterWall: boolean
   series: ExperimentSeries[]
 }
+
+/** Largest wedding the Experiment generates (the hall stays capped at MAX_GUESTS). */
+export const EXPERIMENT_MAX_N = 400
+/** Capped medians in a row after which a series stops (see `stopAfterWall`). */
+export const WALL_STOP_SIZES = 2
 
 export type Sweep = 'size' | 'degree'
 
@@ -63,7 +81,9 @@ export interface ExperimentRow {
 }
 
 export const DEFAULT_EXPERIMENT: Omit<ExperimentConfig, 'series'> = {
+  minN: 6,
   maxN: 30,
+  sizeStep: 2,
   samples: 10,
   baseSeed: 1,
   averageDegree: DIFFICULTY_DEGREE.hard,
@@ -71,18 +91,20 @@ export const DEFAULT_EXPERIMENT: Omit<ExperimentConfig, 'series'> = {
   sweep: 'size',
   heuristic: false,
   stepLimit: DEFAULT_STEP_LIMIT,
+  stopAfterWall: true,
 }
 
 export const MIN_EXPERIMENT_N = 6
 
-export function experimentSizes(maxN: number): number[] {
+export function experimentSizes(maxN: number, minN = MIN_EXPERIMENT_N, step = 2): number[] {
   const sizes: number[] = []
-  for (let n = MIN_EXPERIMENT_N; n <= maxN; n += 2) sizes.push(n)
+  for (let n = minN; n <= maxN; n += Math.max(1, step)) sizes.push(n)
   return sizes
 }
 
+/** Never translated: used in the CSV. DSATUR series are `<id>+dsatur k=<k>`. */
 export function seriesLabel(series: ExperimentSeries): string {
-  return `${series.algorithmId} k=${series.k}`
+  return `${series.algorithmId}${series.heuristic ? '+dsatur' : ''} k=${series.k}`
 }
 
 /**
@@ -101,7 +123,7 @@ export function defaultSeries(algorithms: Algorithm[]): ExperimentSeries[] {
 export function experimentPoints(config: ExperimentConfig): { n: number; degree: number }[] {
   return config.sweep === 'degree'
     ? DEGREE_SWEEP.map((degree) => ({ n: config.maxN, degree }))
-    : experimentSizes(config.maxN).map((n) => ({ n, degree: config.averageDegree }))
+    : experimentSizes(config.maxN, config.minN, config.sizeStep).map((n) => ({ n, degree: config.averageDegree }))
 }
 
 /** The x value of a row on the chart: n, or the average degree in the difficulty sweep. */
@@ -113,10 +135,22 @@ export function totalRuns(config: ExperimentConfig): number {
   return experimentPoints(config).length * config.samples * config.series.length
 }
 
-/** Runs every series on the same hard weddings, yielding one row per run. */
+export interface ExperimentHooks {
+  /** Runs that will not happen (size cap of a method, or stopped after its wall). */
+  onSkip?(runs: number): void
+  /** All weddings of one point (size or degree) are done. */
+  onPoint?(x: number): void
+}
+
+/**
+ * Runs every series on the same hard weddings, yielding one row per run.
+ * A series is skipped at sizes above its algorithm's `maxGuests`, and, with `stopAfterWall` in
+ * the size sweep, at every size after its median hit the step limit WALL_STOP_SIZES times in a row.
+ */
 export function* runExperiment(
   config: ExperimentConfig,
   findAlgorithm: (id: string) => Algorithm | undefined,
+  hooks: ExperimentHooks = {},
 ): Generator<ExperimentRow> {
   const algorithms = config.series.map((s) => {
     const algorithm = findAlgorithm(s.algorithmId)
@@ -125,14 +159,23 @@ export function* runExperiment(
     return algorithm
   })
   const exact = config.series.some((_, s) => algorithms[s].oneSided) ? findAlgorithm(CROSS_CHECK.algorithmId) : undefined
+  const cappedInARow = config.series.map(() => 0)
+  const stopped = config.series.map(() => false)
   for (const { n, degree } of experimentPoints(config)) {
+    const active = config.series.map(
+      (_, s) => !stopped[s] && n <= (algorithms[s].maxGuests ?? Number.POSITIVE_INFINITY),
+    )
+    const skipped = active.filter((a) => !a).length * config.samples
+    if (skipped) hooks.onSkip?.(skipped)
+    const pointRows: ExperimentRow[][] = config.series.map(() => [])
     for (let i = 0; i < config.samples; i++) {
       const seed = config.baseSeed + i
       const wedding = generateWedding({ n, averageDegree: degree, seed, structure: config.structure })
       for (let s = 0; s < config.series.length; s++) {
+        if (!active[s]) continue
         // `ms` includes any setup the run does (e.g. the eigendecomposition); `events` never does.
         const summary = runToEnd(algorithms[s], wedding, config.series[s].k, {
-          heuristic: config.heuristic,
+          heuristic: config.series[s].heuristic ?? config.heuristic,
           stepLimit: config.stepLimit,
         })
         const setup = algorithms[s].setupCost?.(wedding) ?? 0
@@ -144,7 +187,7 @@ export function* runExperiment(
                 stepLimit: config.stepLimit,
               }).result
             : null
-        yield {
+        const row: ExperimentRow = {
           n,
           degree,
           seed,
@@ -158,8 +201,42 @@ export function* runExperiment(
           ms: summary.ms,
           result: summary.result,
         }
+        pointRows[s].push(row)
+        yield row
       }
     }
+    if (config.stopAfterWall && config.sweep === 'size') {
+      for (let s = 0; s < config.series.length; s++) {
+        if (!active[s]) continue
+        cappedInARow[s] = isMedianCapped(pointRows[s]) ? cappedInARow[s] + 1 : 0
+        if (cappedInARow[s] >= WALL_STOP_SIZES) stopped[s] = true
+      }
+    }
+    hooks.onPoint?.(config.sweep === 'degree' ? degree : n)
+  }
+}
+
+/**
+ * Where a step-based series hits the wall: the smallest x whose median is capped by the step
+ * limit, and the largest measured x below it (where the median run still finishes).
+ */
+export interface Wall {
+  /** Smallest size whose median hit the step limit; null if none did. */
+  wall: number | null
+  /** Largest size below the wall with a finished median; null if the first size is already capped. */
+  finishesUpTo: number | null
+  /** Largest size measured for this series. */
+  lastMeasured: number | null
+}
+
+export function findWall(points: Pick<MedianPoint, 'n' | 'capped'>[]): Wall {
+  const sorted = [...points].sort((a, b) => a.n - b.n)
+  const first = sorted.find((p) => p.capped)
+  const below = sorted.filter((p) => !p.capped && (first === undefined || p.n < first.n))
+  return {
+    wall: first?.n ?? null,
+    finishesUpTo: below.length ? below[below.length - 1].n : null,
+    lastMeasured: sorted.length ? sorted[sorted.length - 1].n : null,
   }
 }
 
@@ -224,9 +301,10 @@ export function experimentCsv(rows: ExperimentRow[], config: ExperimentConfig, v
     `# app version: ${version}`,
     config.sweep === 'degree'
       ? `# difficulty sweep: n = ${config.maxN}; average feuds per guest ${DEGREE_SWEEP.join(', ')}; weddings per point: ${config.samples}; seeds: ${config.baseSeed}..${config.baseSeed + config.samples - 1}`
-      : `# sizes: ${MIN_EXPERIMENT_N}..${config.maxN} step 2; weddings per size: ${config.samples}; seeds: ${config.baseSeed}..${config.baseSeed + config.samples - 1}`,
+      : `# sizes: ${config.minN}..${config.maxN} step ${config.sizeStep}; weddings per size: ${config.samples}; seeds: ${config.baseSeed}..${config.baseSeed + config.samples - 1}`,
     `# average feuds per guest: ${config.sweep === 'degree' ? 'see degree column' : `${config.averageDegree} (hard)`}; structure: ${config.structure}; heuristic: ${config.heuristic}; step limit: ${config.stepLimit}`,
-    `# series: ${config.series.map(seriesLabel).join('; ')}`,
+    `# series: ${config.series.map(seriesLabel).join('; ')} (+dsatur: heuristic on for that series)`,
+    `# stop after wall: ${config.stopAfterWall && config.sweep === 'size' ? `yes; a series is not run at larger sizes once its median hit the step limit at ${WALL_STOP_SIZES} sizes in a row (those runs are absent)` : 'no'}; methods with a size cap (spectral ordering: ${SPECTRAL_MAX_GUESTS}) are not run above it`,
     `# capped=true: the run hit the step limit, so its events are a lower bound, not a finished count`,
     `# setup: one-off work before the first step (Jacobi rotations of the eigendecomposition, each O(n) operations; 0 for methods without setup); not included in events; ms includes its time`,
     `# stuck: a one-sided method (gradient flow) stopped without a plan; it says nothing about whether one exists`,

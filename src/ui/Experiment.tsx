@@ -3,7 +3,9 @@ import type { ExperimentRequest, ExperimentResponse } from '../experiment/messag
 import {
   DEFAULT_EXPERIMENT,
   DEGREE_SWEEP,
+  EXPERIMENT_MAX_N,
   experimentCsv,
+  findWall,
   flowOutcomes,
   medians,
   medianSetup,
@@ -12,6 +14,7 @@ import {
   type ExperimentRow,
   type ExperimentSeries,
   type Sweep,
+  type Wall,
 } from '../experiment/runExperiment'
 import { fitGrowth, MIN_FIT_SIZES } from '../experiment/fit'
 import { useI18n } from '../i18n'
@@ -21,6 +24,7 @@ import { STRUCTURES, type Structure } from '../model/generator'
 import { downloadText } from './download'
 import { ExperimentChart, type ChartSeries } from './ExperimentChart'
 import { FlowOutcomes } from './FlowOutcomes'
+import { formatDuration } from './formatDuration'
 
 export interface SeriesOption extends ExperimentSeries {
   label: string
@@ -31,11 +35,12 @@ export interface SeriesOption extends ExperimentSeries {
   kind: 'polynomial' | 'exponential'
   /** May end "stuck" (gradient flow): charted by outcome, not by a growth fit. */
   oneSided: boolean
+  /** Not run above this many guests (spectral ordering); null when uncapped. */
+  maxGuests: number | null
 }
 
 interface ExperimentProps {
   seriesOptions: SeriesOption[]
-  maxGuests: number
   maxStepLimit: number
   version: string
 }
@@ -50,6 +55,9 @@ const SERIES_COLORS = [
   'var(--table-6)',
 ]
 
+/** A chart series plus what the text under the chart says about its wall. */
+type SeriesView = ChartSeries & { wallInfo: Wall | null; maxGuests: number | null }
+
 type Status = 'idle' | 'running' | 'finished' | 'cancelled' | 'failed'
 
 /** 3 significant digits, switching to scientific notation for tiny or huge values. */
@@ -61,15 +69,24 @@ function formatCoefficient(c: number, formatNumber: (value: number, fractionDigi
   return c.toExponential(2)
 }
 
-const keyOf = (s: ExperimentSeries) => `${s.algorithmId}@${s.k}`
+const keyOf = (s: ExperimentSeries) => `${s.algorithmId}@${s.k}${s.heuristic ? '+dsatur' : ''}`
+
+/** A whole number in [min, max], or null. */
+function intIn(raw: string, min: number, max: number): number | null {
+  const v = Number(raw)
+  return Number.isInteger(v) && v >= min && v <= max ? v : null
+}
 
 /** Runs many hard weddings per size in a Web Worker and charts the median number of steps. */
-export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: ExperimentProps) {
+export function Experiment({ seriesOptions, maxStepLimit, version }: ExperimentProps) {
   const { t, formatNumber } = useI18n()
+  const [minN, setMinN] = useState(DEFAULT_EXPERIMENT.minN)
   const [maxN, setMaxN] = useState(DEFAULT_EXPERIMENT.maxN)
+  const [sizeStep, setSizeStep] = useState(DEFAULT_EXPERIMENT.sizeStep)
+  const [averageDegree, setAverageDegree] = useState(DEFAULT_EXPERIMENT.averageDegree)
+  const [stopAfterWall, setStopAfterWall] = useState(DEFAULT_EXPERIMENT.stopAfterWall)
   const [samples, setSamples] = useState(DEFAULT_EXPERIMENT.samples)
   const [baseSeed, setBaseSeed] = useState(DEFAULT_EXPERIMENT.baseSeed)
-  const [heuristic, setHeuristic] = useState(DEFAULT_EXPERIMENT.heuristic)
   const [stepLimit, setStepLimit] = useState(DEFAULT_EXPERIMENT.stepLimit)
   const [structure, setStructure] = useState<Structure>(DEFAULT_EXPERIMENT.structure)
   const [sweep, setSweep] = useState<Sweep>(DEFAULT_EXPERIMENT.sweep)
@@ -80,6 +97,8 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
   const [status, setStatus] = useState<Status>('idle')
   const [error, setError] = useState<string | null>(null) // raw reason; translated when shown
   const [progress, setProgress] = useState({ done: 0, total: 0 })
+  // Time per run of the last finished size, for a rough estimate of the time left.
+  const [lastPoint, setLastPoint] = useState<{ ms: number; runs: number } | null>(null)
   const [rows, setRows] = useState<ExperimentRow[]>([])
   const [config, setConfig] = useState<ExperimentConfig | null>(null)
   const worker = useRef<Worker | null>(null)
@@ -90,14 +109,19 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
     worker.current?.terminate()
     const next: ExperimentConfig = {
       ...DEFAULT_EXPERIMENT,
+      minN: Math.min(minN, maxN),
       maxN,
+      sizeStep,
+      averageDegree,
+      stopAfterWall,
       samples,
       baseSeed,
-      heuristic,
       stepLimit,
       structure,
       sweep,
-      series: seriesOptions.filter((s) => selected.has(keyOf(s))).map(({ algorithmId, k }) => ({ algorithmId, k })),
+      series: seriesOptions
+        .filter((s) => selected.has(keyOf(s)))
+        .map(({ algorithmId, k, heuristic }) => (heuristic === undefined ? { algorithmId, k } : { algorithmId, k, heuristic })),
     }
     const w = new Worker(new URL('../experiment/experiment.worker.ts', import.meta.url), { type: 'module' })
     worker.current = w
@@ -105,12 +129,15 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
     setRows([])
     setError(null)
     setProgress({ done: 0, total: 0 })
+    setLastPoint(null)
     setStatus('running')
     w.onmessage = (event: MessageEvent<ExperimentResponse>) => {
       const message = event.data
       if (message.type === 'rows') {
         setRows((previous) => previous.concat(message.rows))
         setProgress({ done: message.done, total: message.total })
+      } else if (message.type === 'point') {
+        if (message.runs > 0) setLastPoint({ ms: message.ms, runs: message.runs })
       } else if (message.type === 'finished') {
         setStatus('finished')
         w.terminate()
@@ -133,15 +160,16 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
     setStatus('cancelled')
   }
 
-  const chartSeries: ChartSeries[] = useMemo(() => {
+  const chartSeries: SeriesView[] = useMemo(() => {
     if (!config) return []
     const points = medians(rows, config.series.length, config.sweep)
     return config.series.flatMap((s, i) => {
       const option = seriesOptions.find((o) => keyOf(o) === keyOf(s))
       // One-sided methods have no meaningful step growth: they get their own outcome chart below.
       if (option?.oneSided) return []
-      // Sizes whose median hit the step limit are left out of the fit (see fitGrowth).
+      // Only sizes below the wall (the first capped median) are fitted (see fitGrowth).
       const growth = fitGrowth(points[i], option?.kind ?? 'exponential')
+      const wall = config.sweep === 'size' ? findWall(points[i]) : null
       let fit: ChartSeries['fit'] = null
       let fitText: string
       if (config.sweep === 'degree') {
@@ -156,7 +184,7 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
                 c: formatCoefficient(growth.c, formatNumber),
                 b: formatNumber(growth.b, 2),
               })
-        fitText = t('experiment.fitScope', { fit: formula, sizes: growth.sizes, maxN: growth.maxN })
+        fitText = t('experiment.fitScope', { fit: formula, sizes: growth.sizes, from: growth.minN, to: growth.maxN })
         const g = growth
         fit = { at: g.kind === 'linear' ? (x) => g.a * x : (x) => g.c * g.b ** x, maxN: g.maxN }
       }
@@ -166,6 +194,9 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
         points: points[i].map((p) => ({ x: p.n, y: p.median, limited: p.limited, runs: p.runs, capped: p.capped })),
         fit,
         fitText,
+        wall: wall?.wall ?? null,
+        wallInfo: wall,
+        maxGuests: option?.maxGuests ?? null,
       }]
     })
   }, [rows, config, seriesOptions, t, formatNumber])
@@ -193,6 +224,31 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
 
   const running = status === 'running'
   const percent = progress.total ? Math.round((100 * progress.done) / progress.total) : 0
+  const timeLeft =
+    running && lastPoint && progress.total > progress.done
+      ? formatDuration(((progress.total - progress.done) * lastPoint.ms) / lastPoint.runs, formatNumber)
+      : null
+  // What the step limit does to each step-based method: where its median run is first cut off.
+  const wallLines: string[] =
+    config && config.sweep === 'size'
+      ? chartSeries.flatMap((s) => {
+          const lines: string[] = []
+          const info = s.wallInfo
+          if (info?.wall != null) {
+            lines.push(
+              info.finishesUpTo != null
+                ? t('experiment.wallAt', { series: s.label, upTo: info.finishesUpTo, wall: info.wall })
+                : t('experiment.wallFromStart', { series: s.label, wall: info.wall }),
+            )
+          } else if (info?.lastMeasured != null) {
+            lines.push(t('experiment.noWall', { series: s.label, max: info.lastMeasured }))
+          }
+          if (s.maxGuests != null && config.maxN > s.maxGuests) {
+            lines.push(t('experiment.notRunAbove', { series: s.label, max: s.maxGuests }))
+          }
+          return lines
+        })
+      : []
   const anyCapped = chartSeries.some((s) => s.points.some((p) => p.capped))
 
   return (
@@ -200,26 +256,81 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
       <div className="experiment__head">
         <h2>{t('experiment.title')}</h2>
         <p className="note">
-          <RichText text={t('experiment.intro', { first: MIN_EXPERIMENT_N, second: MIN_EXPERIMENT_N + 2 })} />
+          <RichText text={t('experiment.intro', { max: EXPERIMENT_MAX_N })} />
         </p>
       </div>
       <div className="experiment__body">
         <div className="experiment__settings">
+          <div className="field field--row field--three">
+            <label>
+              <span>
+                <span>
+                  <RichText text={t('experiment.fromN')} />
+                </span>
+              </span>
+              <input
+                type="number"
+                min={MIN_EXPERIMENT_N}
+                max={EXPERIMENT_MAX_N}
+                value={minN}
+                disabled={running}
+                onChange={(e) => {
+                  const v = intIn(e.target.value, MIN_EXPERIMENT_N, EXPERIMENT_MAX_N)
+                  if (v !== null) setMinN(v)
+                }}
+              />
+            </label>
+            <label>
+              <span>
+                <span>
+                  <RichText text={t('experiment.upTo')} />
+                </span>
+              </span>
+              <input
+                type="number"
+                min={MIN_EXPERIMENT_N + 4}
+                max={EXPERIMENT_MAX_N}
+                value={maxN}
+                disabled={running}
+                onChange={(e) => {
+                  const v = intIn(e.target.value, MIN_EXPERIMENT_N + 4, EXPERIMENT_MAX_N)
+                  if (v !== null) setMaxN(v)
+                }}
+              />
+            </label>
+            <label>
+              <span>{t('experiment.sizeStep')}</span>
+              <input
+                type="number"
+                min={1}
+                max={50}
+                value={sizeStep}
+                disabled={running || sweep === 'degree'}
+                onChange={(e) => {
+                  const v = intIn(e.target.value, 1, 50)
+                  if (v !== null) setSizeStep(v)
+                }}
+              />
+            </label>
+          </div>
+          {minN > maxN && <p className="note">{t('experiment.minAboveMax', { n: maxN })}</p>}
           <label className="field">
             <span>
               <span>
-                <RichText text={t('experiment.upTo')} />
-              </span>{' '}
-              <output>{maxN}</output>
+                <RichText text={t('experiment.averageDegree')} />
+              </span>
             </span>
             <input
-              type="range"
-              min={MIN_EXPERIMENT_N + 4}
-              max={maxGuests}
-              step={2}
-              value={maxN}
-              disabled={running}
-              onChange={(e) => setMaxN(Number(e.target.value))}
+              type="number"
+              min={1}
+              max={9}
+              step={0.05}
+              value={averageDegree}
+              disabled={running || sweep === 'degree'}
+              onChange={(e) => {
+                const v = Number(e.target.value)
+                if (Number.isFinite(v) && v >= 1 && v <= 9) setAverageDegree(v)
+              }}
             />
           </label>
           <div className="field field--row">
@@ -232,8 +343,8 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
                 value={samples}
                 disabled={running}
                 onChange={(e) => {
-                  const v = Number(e.target.value)
-                  if (Number.isInteger(v) && v >= 1 && v <= 100) setSamples(v)
+                  const v = intIn(e.target.value, 1, 100)
+                  if (v !== null) setSamples(v)
                 }}
               />
             </label>
@@ -306,11 +417,16 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
                 <span>{s.label}</span>
               </label>
             ))}
-            <label className="check">
-              <input type="checkbox" checked={heuristic} onChange={(e) => setHeuristic(e.target.checked)} />
-              <span>{t('experiment.heuristic')}</span>
-            </label>
           </fieldset>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={stopAfterWall}
+              disabled={running || sweep === 'degree'}
+              onChange={(e) => setStopAfterWall(e.target.checked)}
+            />
+            <span>{t('experiment.stopAfterWall')}</span>
+          </label>
           <div className="buttons">
             {running ? (
               <button type="button" onClick={cancel}>
@@ -341,6 +457,7 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
                     total: progress.total ? formatNumber(progress.total) : '?',
                     percent,
                   })}
+                {status === 'running' && timeLeft && ` ${t('experiment.timeLeft', { time: timeLeft })}`}
                 {status === 'finished' && t('experiment.finished', { done: formatNumber(progress.done) })}
                 {status === 'cancelled' && t('experiment.cancelled', { done: formatNumber(progress.done) })}
                 {status === 'failed' && t('experiment.failed')}
@@ -383,10 +500,12 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
           {config ? (
             <ExperimentChart
               series={chartSeries}
-              xMin={config.sweep === 'degree' ? DEGREE_SWEEP[0] : MIN_EXPERIMENT_N}
+              xMin={config.sweep === 'degree' ? DEGREE_SWEEP[0] : config.minN}
               xMax={config.sweep === 'degree' ? DEGREE_SWEEP[DEGREE_SWEEP.length - 1] : config.maxN}
+              xGrid={config.sweep === 'degree' ? DEGREE_SWEEP[1] - DEGREE_SWEEP[0] : config.sizeStep}
               scale={scale}
               axis={config.sweep === 'degree' ? 'd' : 'n'}
+              stepLimit={config.stepLimit}
             />
           ) : (
             <p className="chart-placeholder">{t('experiment.placeholder')}</p>
@@ -407,11 +526,24 @@ export function Experiment({ seriesOptions, maxGuests, maxStepLimit, version }: 
                 ))}
               </ul>
               <p className="note">{t('experiment.fitNote')}</p>
+              {wallLines.length > 0 && (
+                <ul className="fits fits--wall">
+                  {wallLines.map((line) => (
+                    <li key={line}>
+                      <span>
+                        <RichText text={line} />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
               {setupLines.length > 0 && (
                 <ul className="fits fits--setup">
                   {setupLines.map((line) => (
                     <li key={line}>
-                      <RichText text={line} />
+                      <span>
+                        <RichText text={line} />
+                      </span>
                     </li>
                   ))}
                 </ul>

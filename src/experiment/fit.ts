@@ -46,23 +46,26 @@ export interface FitInput {
 }
 
 export type GrowthFit =
-  | { status: 'fitted'; kind: 'linear'; a: number; sizes: number; maxN: number }
-  | { status: 'fitted'; kind: 'exponential'; c: number; b: number; sizes: number; maxN: number }
+  | { status: 'fitted'; kind: 'linear'; a: number; sizes: number; minN: number; maxN: number }
+  | { status: 'fitted'; kind: 'exponential'; c: number; b: number; sizes: number; minN: number; maxN: number }
   | { status: 'tooFewSizes'; sizes: number }
 
 /**
  * Fits measured growth: y ≈ a·n for polynomial series, y ≈ c·bⁿ for exponential ones.
- * Sizes whose median is capped by the step limit are left out (their true median is
- * unknown and larger), so they cannot pull the fit down. With fewer than MIN_FIT_SIZES
- * usable sizes no curve is fitted.
+ * Only the range that still finishes is used: sizes below the wall (the first size whose
+ * median is capped by the step limit). Capped medians are unknown and larger, so they would
+ * pull the fit down; an uncapped size past the wall is a lucky sample, not the trend.
+ * With fewer than MIN_FIT_SIZES usable sizes no curve is fitted.
  */
 export function fitGrowth(points: FitInput[], kind: 'polynomial' | 'exponential'): GrowthFit {
-  const usable = points.filter((p) => !p.capped && p.median > 0).map((p) => ({ x: p.n, y: p.median }))
+  const wall = Math.min(...points.filter((p) => p.capped).map((p) => p.n))
+  const usable = points.filter((p) => p.n < wall && p.median > 0).map((p) => ({ x: p.n, y: p.median }))
   if (usable.length < MIN_FIT_SIZES) return { status: 'tooFewSizes', sizes: usable.length }
   const maxN = Math.max(...usable.map((p) => p.x))
+  const minN = Math.min(...usable.map((p) => p.x))
   if (kind === 'polynomial') {
-    return { status: 'fitted', kind: 'linear', a: linearFit(usable), sizes: usable.length, maxN }
+    return { status: 'fitted', kind: 'linear', a: linearFit(usable), sizes: usable.length, minN, maxN }
   }
   const { c, b } = exponentialFit(usable)
-  return { status: 'fitted', kind: 'exponential', c, b, sizes: usable.length, maxN }
+  return { status: 'fitted', kind: 'exponential', c, b, sizes: usable.length, minN, maxN }
 }

@@ -12,6 +12,8 @@ export interface ChartSeries {
   fit: { at: (x: number) => number; maxN: number } | null
   /** The fitted formula with its scope, or why there is no fit. */
   fitText: string
+  /** Smallest size whose median hit the step limit (marked with a vertical line); null if none. */
+  wall: number | null
 }
 
 interface ExperimentChartProps {
@@ -21,6 +23,10 @@ interface ExperimentChartProps {
   scale: 'linear' | 'log'
   /** What x is: the number of guests (default) or the average degree of the difficulty sweep. */
   axis?: 'n' | 'd'
+  /** Spacing of the faint vertical rules (the size step, or the degree step). */
+  xGrid?: number
+  /** Drawn as a horizontal rule when it is within the chart's range. */
+  stepLimit?: number
 }
 
 /** Two geometries: on a phone the chart gets a narrower drawing so its text stays readable. */
@@ -40,10 +46,15 @@ function fitSamples(from: number, to: number): number[] {
 }
 
 /** Median steps against number of guests, hand-drawn in SVG, with a linear or log Y axis. */
-export function ExperimentChart({ series, xMin, xMax, scale, axis = 'n' }: ExperimentChartProps) {
+export function ExperimentChart({ series, xMin, xMax, scale, axis = 'n', xGrid, stepLimit }: ExperimentChartProps) {
   const { t, formatNumber, locale } = useI18n()
   const narrow = useMediaQuery('(max-width: 760px)')
-  const { W, H, M } = narrow ? NARROW : WIDE
+  const geometry = narrow ? NARROW : WIDE
+  // Wall labels sit in a band above the plot, one line per series with a wall.
+  const walled = series.filter((s) => s.wall !== null)
+  const W = geometry.W
+  const H = geometry.H + 15 * walled.length
+  const M = { ...geometry.M, top: geometry.M.top + 15 * walled.length }
   const compact = new Intl.NumberFormat(locale, { notation: 'compact', maximumSignificantDigits: 3 })
   const allY = series.flatMap((s) => s.points.map((p) => p.y))
   const maxY = Math.max(1, ...allY)
@@ -65,15 +76,24 @@ export function ExperimentChart({ series, xMin, xMax, scale, axis = 'n' }: Exper
   }
   const xTicks: number[] = []
   const span = xMax - xMin
-  const xStep = axis === 'd' ? 1 : narrow ? (span > 24 ? 12 : span > 12 ? 6 : 4) : span > 30 ? 6 : span > 14 ? 4 : 2
-  for (let v = xMin; v <= xMax; v += xStep) xTicks.push(v)
+  const xStep =
+    axis === 'd' ? 1 : span > 30 ? niceStep(span, narrow ? 4 : 8) : narrow ? (span > 24 ? 12 : span > 12 ? 6 : 4) : span > 14 ? 4 : 2
+  // Ticks at multiples of the step (plus the first size), so 6 … 400 reads 6, 50, 100, …
+  if (axis === 'd' || span <= 30) for (let v = xMin; v <= xMax + 1e-9; v += xStep) xTicks.push(v)
+  else {
+    xTicks.push(xMin)
+    for (let v = Math.ceil((xMin + xStep / 2) / xStep) * xStep; v <= xMax; v += xStep) xTicks.push(v)
+  }
   // Semi-log paper: a printed line at every 2..9 inside each decade, heavier at the decades.
   const minorY: number[] = []
   if (scale === 'log') {
     for (let d = 0; d < yTicks.length - 1; d++) for (let j = 2; j <= 9; j++) minorY.push(j * 10 ** d)
   }
   const verticals: number[] = []
-  for (let v = xMin; v <= xMax; v += axis === 'd' ? 0.5 : 2) verticals.push(v)
+  // Faint rules at every measured x, unless they would be closer than ~4px.
+  const grid = Math.max(xGrid ?? (axis === 'd' ? 0.5 : 2), (4 * Math.max(1, span)) / plotW)
+  for (let v = xMin; v <= xMax + 1e-9; v += grid) verticals.push(v)
+  const showLimit = stepLimit !== undefined && stepLimit <= maxY * 1.05
 
   return (
     <svg className={narrow ? 'chart chart--narrow' : 'chart'} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('chart.label')}>
@@ -121,6 +141,38 @@ export function ExperimentChart({ series, xMin, xMax, scale, axis = 'n' }: Exper
       >
         {t(scale === 'log' ? 'chart.yAxisLog' : 'chart.yAxis')}
       </text>
+      {showLimit && (
+        <g className="chart__limit">
+          <line x1={M.left} x2={W - M.right} y1={y(stepLimit)} y2={y(stepLimit)} />
+          <text x={W - M.right - 4} y={y(stepLimit) - 5} textAnchor="end">
+            {t('chart.stepLimit', { limit: compact.format(stepLimit) })}
+          </text>
+        </g>
+      )}
+      {walled.map(
+        (s, i) =>
+          s.wall !== null && (
+            <g key={`wall-${s.label}`} className="chart__wall">
+              <line
+                x1={x(s.wall)}
+                x2={x(s.wall)}
+                y1={M.top - 15 * (walled.length - i) + 4}
+                y2={M.top + plotH}
+                style={{ stroke: s.color }}
+                strokeWidth={1.25}
+                strokeDasharray="2 3"
+              />
+              <text
+                x={x(s.wall) + (x(s.wall) > M.left + plotW * 0.8 ? -4 : 4)}
+                y={M.top - 15 * (walled.length - i) + 12}
+                textAnchor={x(s.wall) > M.left + plotW * 0.8 ? 'end' : 'start'}
+                style={{ fill: s.color }}
+              >
+                {toPlainText(t('chart.wall', { n: s.wall }))}
+              </text>
+            </g>
+          ),
+      )}
       {series.map(
         (s) =>
           s.fit && (

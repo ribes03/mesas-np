@@ -13,17 +13,33 @@ scope.onmessage = (event: MessageEvent<ExperimentRequest>) => {
   let done = 0
   let batch: ExperimentRow[] = []
   let lastPost = performance.now()
+  let pointStart = performance.now()
+  let pointRuns = 0
+  const flush = () => {
+    post({ type: 'rows', rows: batch, done, total })
+    batch = []
+    lastPost = performance.now()
+  }
   try {
-    for (const row of runExperiment(config, findAlgorithm)) {
+    const rows = runExperiment(config, findAlgorithm, {
+      onSkip: (runs) => {
+        done += runs
+      },
+      onPoint: (x) => {
+        flush()
+        const now = performance.now()
+        post({ type: 'point', x, ms: now - pointStart, runs: pointRuns })
+        pointStart = now
+        pointRuns = 0
+      },
+    })
+    for (const row of rows) {
       batch.push(row)
       done++
-      if (performance.now() - lastPost > 100) {
-        post({ type: 'rows', rows: batch, done, total })
-        batch = []
-        lastPost = performance.now()
-      }
+      pointRuns++
+      if (performance.now() - lastPost > 100) flush()
     }
-    post({ type: 'rows', rows: batch, done, total })
+    flush()
     post({ type: 'finished' })
   } catch (error) {
     post({ type: 'failed', message: (error as Error).message })
