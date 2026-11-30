@@ -294,6 +294,11 @@ Instrument switches: thin, square, precise.
 - **Division counters and gain line.** For methods that split, three more ruled rows (splits, largest group solved, current recursion depth) and a sentence that sets the sum of the groups' search spaces against the whole one, as typeset maths (kᵃ + kᵇ + kᶜ instead of kᵃ⁺ᵇ⁺ᶜ).
 - A definition list as a ruled table: term in ink-2 left, tabular value right, hairline under each row; the steps row in 600 ink.
 
+### Gradient flow
+- In the hall, an undecided guest is a pie: one slice per table in that table's fill, clockwise from the top, with a 2px sheet rim; when one table holds at least 98% it is drawn as the usual solid node. The argmax table number stays on the node in ink with a 3px sheet halo (paint-order stroke) so it reads over any slice; the accessible label adds how sure the guest is. A checkbox under the flow counters hides the pies.
+- Flow counters reuse the division rows (energy, conflicts of the argmax plan, integration steps, state). The `stuck` stamp is ochre with a dashed border, never the red of "no plan"; it is followed by an ochre note with a link-style button to re-run the wedding with backtracking. Link buttons are ruling-green underlined text, no box.
+- Experiment outcomes: a ruled 0–100% chart with three lines told apart by stroke as well as colour (verified plan: solid ruling green; stuck: dashed ochre; step limit: dotted ink-2), a legend, and a ruled numeric table whose "stuck, but a plan existed" column is set in 600 ochre.
+
 ### Spectral view
 - A `<details>` under the timeline, closed by default, whose summary is a section head with a green ▸ / ▾. Inside, a ruled definition list (small-caps term column 11rem, typeset value), a one-line verdict on the Hoffman bound, a note on the Jacobi cost, a segmented "Colour guests by" switch (tables / spectral cut / heat), the cut or heat readouts, an italic caveat line and a nested "Lovász theta" note.
 - Notation: Greek variables are italic like Latin ones (λ, χ, ϑ); `_x` sets a true subscript (λ₂, λ_max), Unicode in plain text. Feuds crossing the cut are dashed ink-2 (1.3px, 4 3).
