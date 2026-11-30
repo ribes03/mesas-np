@@ -72,6 +72,12 @@ Usa siempre estos términos, tanto en pantalla como en el código:
 | Cota inferior | Lower bound |
 | Orden espectral | Spectral ordering |
 | Difusión de calor | Heat diffusion |
+| Flujo de gradiente (continuo) | Gradient flow (continuous) |
+| Energía | Energy |
+| Mínimo local (frustrado) | (Frustrated) local minimum |
+| Convergido | Converged |
+| Atascado | Stuck |
+| Continuo | Continuous |
 
 ## Interfaz en inglés y español
 
@@ -135,6 +141,7 @@ src/
     backtracking.ts   backtracking para k mesas
     divideAndConquer.ts  divide y vencerás: grupos independientes e invitado puente
     spectralOrdering.ts  retroceso que ramifica en el orden del vector de Fiedler
+    gradientFlow.ts   flujo de gradiente continuo sobre el símplex (puede quedar atascado)
     chromatic.ts      número mínimo de mesas (cuando se puede calcular con un presupuesto de pasos)
     events.ts         tipos de evento que emiten los algoritmos
     registry.ts       lista de algoritmos disponibles
@@ -183,7 +190,9 @@ interface Algorithm {
   usesHeuristic?: boolean;      // si la casilla de heurística le afecta
   complexity: Complexity;       // ver abajo
   setupCost?(wedding: Wedding): number; // trabajo previo único que no son pasos (p. ej. rotaciones de Jacobi)
-  run(wedding: Wedding, k: number, options?: { heuristic?: boolean; stepLimit?: number }): Generator<SolverEvent>;
+  oneSided?: boolean;           // puede terminar en 'stuck': solo su 'found' es fiable
+  usesStepSize?: boolean;       // si el paso de integración dt le afecta
+  run(wedding: Wedding, k: number, options?: { heuristic?: boolean; stepLimit?: number; stepSize?: number }): Generator<SolverEvent>;
 }
 ```
 
@@ -218,10 +227,14 @@ type SolverEvent =
   | { type: 'leaveGroup'; solved: boolean }          // termina ese grupo, con o sin éxito
   | { type: 'join' }                                 // termina la división activa
   | { type: 'bridge'; guest: number }                // invitado puente elegido para romper un grupo
-  | { type: 'done'; result: 'found' | 'none' | 'limit' };
+  | { type: 'flow'; energy: number; conflicts: number; distribution: Uint8Array } // un paso de integración
+  | { type: 'converged'; conflicts: number }         // el flujo se ha parado con choques: mínimo local frustrado
+  | { type: 'done'; result: 'found' | 'none' | 'limit' | 'stuck' };
 ```
 
-Los eventos de división (`split`, `enterGroup`, `leaveGroup`, `join`, `bridge`) son opcionales: solo los emite el método que divide. El reproductor los aplica y los deshace en la barra de tiempo, e **ignora sin fallar** cualquier tipo de evento que no conozca. Todos los eventos menos `done` cuentan como pasos y para el límite de pasos.
+Los eventos de división (`split`, `enterGroup`, `leaveGroup`, `join`, `bridge`) son opcionales: solo los emite el método que divide. `flow` y `converged` solo los emite el flujo de gradiente.
+
+El resultado `stuck` ("Stuck" / "Atascado") es distinto de `none`: significa que un método no exacto se ha parado sin reparto, y **no dice nada** sobre si existe uno. Nunca se muestra como "No hay reparto". El reproductor los aplica y los deshace en la barra de tiempo, e **ignora sin fallar** cualquier tipo de evento que no conozca. Todos los eventos menos `done` cuentan como pasos y para el límite de pasos.
 
 ### 1. Comprobar (`verify.ts`)
 
@@ -267,6 +280,21 @@ Id `spectralOrdering`; nombre "Spectral ordering" / "Orden espectral". Es el mis
 - Coste: `O(k^n)`, exponencial. La explicación dice que el orden es una heurística sin ganancia demostrada en el peor caso.
 - Da los mismos veredictos que el retroceso en todas las pruebas cruzadas.
 
+### 6. Flujo de gradiente (`gradientFlow.ts`)
+
+Id `gradientFlow`; nombre "Gradient flow (continuous)" / "Flujo de gradiente (continuo)". Es un método **continuo**: en lugar de buscar paso a paso, fluye cuesta abajo por una ecuación diferencial hacia un reparto. Sirve para enseñar dónde se atascan los métodos continuos.
+
+- Estado: cada invitado i tiene un vector de probabilidades p_i sobre las k mesas (k números ≥ 0 que suman 1), un punto del símplex. Se empieza cerca del reparto uniforme con un pequeño ruido del PRNG con semilla (mulberry32); la semilla se deriva de la propia boda, así que la misma boda da siempre el mismo recorrido.
+- Energía: E = Σ sobre las parejas enfadadas (i, j) de p_i · p_j. Vale 0 exactamente cuando cada pareja enfadada está en mesas disjuntas.
+- Dinámica: gradiente exponenciado (dinámica del replicador / softmax), p_i,t ← p_i,t · e^(−dt · ∂E/∂p_i,t) y renormalizar; con ∂E/∂p_i,t = Σ_{j vecino de i} p_j,t. Paso dt fijo, configurable (por defecto 0,5; parámetro `dt` en la URL si no es el de por defecto). Las probabilidades no bajan de 10⁻¹², para que un invitado pueda salir de una mesa si otra es mejor.
+- Lectura: en cada paso, el reparto duro es el argmax de cada invitado; se comprueba con `verify.ts`.
+  - Sin choques: termina con `found` en ese paso.
+  - Si la energía apenas cambia (|ΔE| < 10⁻⁶ durante 25 pasos seguidos) y ningún invitado tiene una mesa estrictamente mejor que su argmax (mínimo local en el sentido de un solo invitado), pero quedan choques: emite `converged { conflicts }` y termina con `stuck` (mínimo local frustrado).
+  - Respeta el límite de pasos (`limit`).
+- Eventos: `seat` para cada invitado cuyo argmax cambia (así el salón se anima) y un evento `flow` por paso de integración con la energía, los choques del reparto duro y las distribuciones cuantizadas a bytes (para dibujarlas y para volver atrás en la barra de tiempo). Todos cuentan como pasos.
+- Coste: notación `unknown`, tipo exponencial. La explicación, honesta: es una relajación continua sin garantía; encuentra reparto en bodas fáciles pero puede quedarse en un mínimo local frustrado en las difíciles, y obligarlo a acertar siempre trasladaría el coste exponencial a la longitud de la trayectoria o al tamaño del paso. **No es un procedimiento de decisión**: `stuck` nunca significa "no hay reparto".
+- Encuadre obligatorio en todos los sitios donde se muestra: solo es fiable cuando devuelve un reparto verificado; un `stuck` no dice nada sobre si existe un reparto, y la dirección negativa hay que comprobarla siempre con un método exacto.
+
 ## Generador de bodas
 
 - Parámetros: `n`, grado medio (parejas enfadadas por invitado), semilla.
@@ -293,6 +321,7 @@ En todo el documento, n = invitados, m = parejas enfadadas, k = mesas. Una peque
 - Retroceso, k mesas: O(k^n) en el peor caso, exponencial.
 - Divide y vencerás, k mesas: O(k^n) en el peor caso, exponencial; no hay cota mejor demostrada en general.
 - Orden espectral, k mesas: O(k^n) en el peor caso, exponencial; el orden es una heurística.
+- Flujo de gradiente: sin cota ("unknown"), exponencial; no decide, puede quedar atascado.
 - Descomposición espectral (método de Jacobi): O(n³) operaciones por barrido; polinómica.
 - Probar todos los repartos: k^n repartos, exponencial.
 
@@ -330,6 +359,7 @@ Una sola página con tres zonas.
 - Color de relleno según la mesa; gris si aún no está sentado. Además del color, cada nodo muestra el número de mesa (no depender solo del color).
 - Parejas enfadadas como líneas finas; en rojo y más gruesas cuando los dos extremos comparten mesa.
 - **Divisiones**: mientras hay una división activa, cada grupo independiente se rodea con un contorno propio, se marca con una letra (A, B, C…) y un trazo distinto, y debajo del salón se listan los grupos y el que se está resolviendo. El invitado puente actual lleva una marca propia (un rombo). No se depende solo del color.
+- **Flujo de gradiente**: opcionalmente (casilla, activada por defecto) cada invitado se dibuja como un pequeño círculo dividido en k sectores, uno por mesa, de tamaño proporcional a su probabilidad, que se vuelve un círculo lleno del color de la mesa cuando el argmax domina. El número de la mesa argmax sigue dentro del nodo (con un halo para leerse sobre los sectores) y la etiqueta accesible da la probabilidad, así que no se depende solo del color.
 - **Modo manual**: clic en un invitado lo pasa a la mesa siguiente. El verificador se ejecuta tras cada clic y marca los conflictos. Así se experimenta que comprobar es inmediato y encontrar no.
 
 ### Controles (lateral)
@@ -353,6 +383,8 @@ Una sola página con tres zonas.
 - Texto fijo con el tamaño del espacio de búsqueda: repartos posibles = kⁿ (con BigInt y notación científica si es grande).
 - La cota del método con su aritmética y la regla logarítmica (ver "Coste en notación O grande").
 - Solo para métodos que emiten divisiones: divisiones, mayor grupo resuelto y profundidad de recursión actual (número de grupos independientes anidados abiertos).
+- Solo para el flujo de gradiente: energía actual, choques del reparto duro, pasos de integración y estado (en movimiento / convergido). Una línea en los dos idiomas: es una ecuación diferencial (dp/dt cuesta abajo en una energía) cuya solución lleva el número e; rueda hasta el fondo en las bodas fáciles y puede quedar atrapada en las difíciles; con un enlace a la difusión de calor de la vista espectral, la otra herramienta continua. Con resultado `stuck`, una nota recuerda que eso no dice si hay reparto y ofrece comprobarlo con el retroceso.
+- El resultado `stuck` lleva su propia etiqueta ("Stuck" / "Atascado"), con un estilo distinto del de "No hay reparto".
 - Debajo, cuando ha habido una división, una línea que explica la ganancia con la aritmética a la vista, p. ej. "3 independent groups of 7, 8 and 9 guests: 3⁷ + 3⁸ + 3⁹ ≈ 2.95 × 10⁴ instead of 3²⁴ ≈ 2.82 × 10¹¹". Se usa la división exterior activa o, si no hay ninguna, la última.
 
 ### Experimento (pestaña o sección inferior)
@@ -364,6 +396,8 @@ Una sola página con tres zonas.
 - En escala logarítmica la curva de 3 mesas debe verse como una recta ascendente y la de 2 mesas casi plana.
 - Se ejecuta en un Web Worker para no bloquear la página; muestra progreso y permite cancelar.
 - El usuario elige qué algoritmos comparar (cualquier par algoritmo y mesas que el algoritmo admita, incluido el orden espectral) y la estructura de las bodas. El trabajo previo de un método (`setupCost`, p. ej. las rotaciones de Jacobi del orden espectral) se cuenta aparte, nunca en los pasos ni en el ajuste; la página explica cómo se cuenta y muestra su mediana. Una serie por algoritmo, cada una con su ajuste y su b. Los valores por defecto reproducen la gráfica de siempre: propagación con 2 mesas y retroceso con 3, bodas `random`.
+- **Métodos que pueden quedar atascados** (`oneSided`, el flujo de gradiente): no tienen un b con sentido, así que no entran en la gráfica de pasos ni en los ajustes. Para ellos se dibuja, frente a n (o frente al grado medio), la fracción de ejecuciones que llegan a un reparto verificado, la que se atasca y la que alcanza el límite, y una tabla con la mediana de pasos hasta terminar entre las que terminan. Cada `found` pasa por `verify` y **cada** `stuck` se comprueba con un método exacto (retroceso con DSATUR dentro del límite de pasos): la página y el CSV dicen cuántas bodas "atascadas" sí tenían reparto (fallos del método continuo en bodas resolubles), cuántas no lo tenían y cuántas quedaron sin decidir.
+- **Barrido de dificultad**: además del barrido por tamaño (n = 6, 8, …), el Experimento puede barrer el grado medio d = 2; 2,5; …; 7 con n fijo (el máximo elegido). Así se ve el pico de dificultad cerca de d ≈ 4,7: los pasos del retroceso y la fracción de atascos del flujo de gradiente suben ahí. En este modo no hay ajustes de crecimiento.
 - **Ejecuciones que alcanzan el límite de pasos**: cuentan en la mediana con el valor del límite (cota inferior). Si la propia mediana depende de una ejecución cortada, el punto se dibuja hueco y ese tamaño no entra en el ajuste, para no sesgarlo hacia abajo. Cada ajuste indica cuántos tamaños usó y el mayor n incluido; con menos de 4 tamaños válidos no se dibuja ajuste y se explica el motivo.
 
 ## Vista espectral
@@ -408,7 +442,7 @@ Un panel plegable "Spectral view" / "Vista espectral", cerrado por defecto, bajo
 
 ### Enlace que reproduce el caso
 
-- Todo el estado relevante vive en la URL: `n`, `k`, `difficulty`, `structure` (solo si no es `random`), `seed`, `algorithm`, `heuristic`, `lang`, el estado de la vista espectral (`spectral`, `color`, `heat`, `heatTime`, ver "Vista espectral") y, opcionalmente, el límite de pasos (`limit`, solo si no es el de por defecto) y la posición en el registro de eventos (`step`).
+- Todo el estado relevante vive en la URL: `n`, `k`, `difficulty`, `structure` (solo si no es `random`), `seed`, `algorithm`, `heuristic`, `dt` (solo si no es el de por defecto), `lang`, el estado de la vista espectral (`spectral`, `color`, `heat`, `heatTime`, ver "Vista espectral") y, opcionalmente, el límite de pasos (`limit`, solo si no es el de por defecto) y la posición en el registro de eventos (`step`).
 - Botón de copiar enlace. Abrir ese enlace en otra máquina muestra exactamente la misma boda y el mismo recorrido.
 - Para bodas importadas (sin semilla), el enlace incluye la boda codificada en el fragmento `#` si cabe en 2.000 caracteres; si no, se avisa de que hay que compartir el archivo.
 
@@ -416,7 +450,7 @@ Un panel plegable "Spectral view" / "Vista espectral", cerrado por defecto, bajo
 
 - **Boda**: exportar e importar en JSON propio y en **DIMACS `.col`**, el formato estándar de coloración de grafos (`p edge n m` y una línea `e u v` por pareja enfadada, con nodos numerados desde 1). Permite contrastar los casos con solvers externos y cargar instancias de referencia publicadas.
 - **Reparto**: exportar la solución encontrada en JSON.
-- **Experimento**: exportar los resultados en CSV (`n, seed, algorithm, structure, events, undos, splits, setup, ms, result, capped`) e incluir en la cabecera los parámetros usados y la versión de la aplicación. `capped` es `true` cuando la ejecución alcanzó el límite de pasos: sus `events` son una cota inferior, no un recuento terminado. `setup` es el trabajo previo único del método (rotaciones de Jacobi; 0 en los demás), que no está incluido en `events`; `ms` sí incluye su tiempo.
+- **Experimento**: exportar los resultados en CSV (`n, seed, algorithm, structure, events, undos, splits, setup, ms, result, capped, degree, iterations, cross_check`) e incluir en la cabecera los parámetros usados y la versión de la aplicación. `capped` es `true` cuando la ejecución alcanzó el límite de pasos: sus `events` son una cota inferior, no un recuento terminado. `setup` es el trabajo previo único del método (rotaciones de Jacobi; 0 en los demás), que no está incluido en `events`; `ms` sí incluye su tiempo. `degree` es el grado medio de la boda, `iterations` los pasos de integración del flujo de gradiente (0 en los demás) y `cross_check` el veredicto del método exacto sobre una ejecución `stuck` (`found`, `none` o `limit`; vacío si no aplica).
 
 ### Despliegue estático
 
@@ -462,6 +496,8 @@ Incluir en el README y en un texto breve de la propia página: que un algoritmo 
 18. Vista espectral: la multiplicidad del autovalor 0 coincide con el número de componentes calculado recorriendo el grafo, en muchas bodas aleatorias y estructuradas; la cota de Hoffman nunca supera el mínimo real en bodas pequeñas resueltas de forma exhaustiva; Jacobi reconstruye la matriz a partir de su descomposición dentro de la tolerancia.
 19. El orden espectral da los mismos veredictos que el retroceso en las pruebas cruzadas, aparece en el selector y en el Experimento, y su trabajo previo se cuenta aparte de los pasos.
 20. La difusión de calor conserva el calor total, tiende a 1/|C| dentro de la componente de origen y a 0 fuera, no arranca sola y respeta `prefers-reduced-motion`.
+21. Flujo de gradiente: todo `found` pasa `verify`; nunca termina en `none`; un `stuck` lleva antes un `converged` con los choques que quedan y se muestra como "Atascado", nunca como "No hay reparto"; la misma boda y el mismo dt dan el mismo recorrido; el reproductor aplica y deshace `flow` y `converged` en la barra de tiempo; en bodas fáciles encuentra reparto en la mayoría de los casos; hay al menos una boda difícil documentada en la que se atasca y el retroceso demuestra que sí hay reparto.
+22. El Experimento muestra, para el flujo de gradiente, la fracción de repartos, de atascos y de límites frente a n o frente al grado medio, la mediana de pasos de las ejecuciones que terminan y cuántos atascos tenían reparto según el método exacto.
 
 ## Entorno: WSL2
 
