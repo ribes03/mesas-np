@@ -15,6 +15,16 @@ const JOIN = 7
 const BRIDGE = 8
 /** An event type this player does not know: kept in the log as a step, but it changes nothing. */
 const UNKNOWN = 9
+const FLOW = 10
+const CONVERGED = 11
+
+/** State of a continuous method after a `flow` event. */
+export interface FlowState {
+  energy: number
+  conflicts: number
+  /** Guest g, table t at g * k + t, as 0..255. */
+  distribution: Uint8Array
+}
 
 /** One active division into independent groups (innermost last in `splitStack`). */
 export interface SplitFrame {
@@ -22,7 +32,7 @@ export interface SplitFrame {
   /** Index of the group being solved, or -1 between groups. */
   current: number
 }
-const RESULTS: SolverResult[] = ['found', 'none', 'limit']
+const RESULTS: SolverResult[] = ['found', 'none', 'limit', 'stuck']
 
 /**
  * Turns a stream of solver events into hall state and counters.
@@ -61,6 +71,12 @@ export class Player {
   bridge = -1
   /** Groups of the most recent split applied (kept after it is joined), or null. */
   lastSplit: number[][] | null = null
+  /** Latest `flow` state applied (gradient flow), or null. */
+  flow: FlowState | null = null
+  /** `flow` events applied: integration steps. */
+  iterations = 0
+  /** Conflicts reported by a `converged` event (the flow stopped), or null while still moving. */
+  convergedConflicts: number | null = null
   result: SolverResult | null = null
   /** True once the algorithm has emitted `done` (or stopped emitting). */
   exhausted = false
@@ -196,6 +212,14 @@ export class Player {
         this.kind[slot] = BRIDGE
         this.x[slot] = event.guest
         break
+      case 'flow':
+        this.kind[slot] = FLOW
+        this.extra[slot] = { energy: event.energy, conflicts: event.conflicts, distribution: event.distribution }
+        break
+      case 'converged':
+        this.kind[slot] = CONVERGED
+        this.x[slot] = event.conflicts
+        break
       default:
         // Unknown event types are skipped, never fatal: newer algorithms may emit more kinds.
         this.kind[slot] = UNKNOWN
@@ -224,6 +248,12 @@ export class Player {
         return { type: 'join' }
       case BRIDGE:
         return { type: 'bridge', guest: this.x[slot] }
+      case FLOW: {
+        const state = this.extra[slot] as FlowState
+        return { type: 'flow', ...state }
+      }
+      case CONVERGED:
+        return { type: 'converged', conflicts: this.x[slot] }
       default:
         return null
     }
@@ -290,6 +320,13 @@ export class Player {
         this.previous[slot] = this.bridge
         this.bridge = this.x[slot]
         break
+      case FLOW:
+        this.flow = this.extra[slot] as FlowState
+        this.iterations++
+        break
+      case CONVERGED:
+        this.convergedConflicts = this.x[slot]
+        break
     }
   }
 
@@ -339,7 +376,28 @@ export class Player {
       case BRIDGE:
         this.bridge = this.previous[slot]
         break
+      case FLOW:
+        this.iterations--
+        this.flow = this.previousFlow(slot)
+        break
+      case CONVERGED:
+        this.convergedConflicts = null
+        break
     }
+  }
+
+  /**
+   * The flow state before the `flow` event in `slot`: the nearest earlier `flow` event still in
+   * the log (a few slots back: only seat events come between two flow steps), or null.
+   * Payloads never point at each other, so dropped log slots are really freed.
+   */
+  private previousFlow(slot: number): FlowState | null {
+    for (let position = this.position - 1; position >= this.logStart; position--) {
+      const s = position % this.capacity
+      if (s === slot) continue
+      if (this.kind[s] === FLOW) return this.extra[s] as FlowState
+    }
+    return null
   }
 }
 

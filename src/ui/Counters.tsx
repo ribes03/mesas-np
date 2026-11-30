@@ -4,7 +4,7 @@ import { LogRuler } from './LogRuler'
 import { math } from './notation'
 import { MathInline, RichText } from './RichText'
 
-export type ResultLabel = 'found' | 'none' | 'limit' | null
+export type ResultLabel = 'found' | 'none' | 'limit' | 'stuck' | null
 
 export interface BoundDisplay {
   kind: 'polynomial' | 'exponential'

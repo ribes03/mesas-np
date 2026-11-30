@@ -33,6 +33,11 @@ export const es: Messages = {
     'Retroceso que decide a los invitados en el orden del autovector de Fiedler, de modo que los invitados cercanos en el grafo de enfados van seguidos. Los autovectores se calculan una vez antes de empezar.',
   'complexity.spectralOrdering':
     'Sigue siendo retroceso: en el peor caso prueba $k^n$ combinaciones. El orden espectral es una heurística sin ganancia demostrada en el peor caso.',
+  'algorithm.gradientFlow.name': 'Flujo de gradiente (continuo)',
+  'algorithm.gradientFlow.description':
+    'Cada invitado reparte probabilidades entre las mesas y fluye cuesta abajo por una energía que cuenta las parejas enfadadas que comparten mesa. Solo es fiable cuando devuelve un reparto verificado: si se atasca, eso no dice nada sobre si existe un reparto.',
+  'complexity.gradientFlow':
+    'Una relajación continua sin garantía: encuentra reparto en las bodas fáciles pero puede quedarse en un mínimo local frustrado en las difíciles, y obligarlo a acertar siempre trasladaría el coste exponencial a la longitud de la trayectoria o al tamaño del paso. No es un procedimiento de decisión: «atascado» nunca significa «no hay reparto».',
   'algorithm.greedy.name': 'Voraz (plantilla)',
   'algorithm.greedy.description': 'Cada invitado ocupa la primera mesa libre y nunca se mueve. Rápido, pero puede rendirse.',
 
@@ -178,6 +183,7 @@ export const es: Messages = {
   'counters.noResult': 'Aún no hay resultado',
   'result.found': 'Hay reparto',
   'result.none': 'No hay reparto',
+  'result.stuck': 'Atascado en un mínimo local frustrado (no demuestra que no haya reparto)',
   'result.limit': 'Límite alcanzado',
   'counters.splits': 'Divisiones',
   'counters.largestGroup': 'Mayor grupo resuelto',

@@ -34,6 +34,11 @@ export const en = {
     'Backtracking that decides guests in the order of the Fiedler eigenvector, so guests close together in the feud graph come one after another. The eigenvectors are computed once beforehand.',
   'complexity.spectralOrdering':
     'Still backtracking: in the worst case it tries $k^n$ combinations. The spectral order is a heuristic with no proven worst-case gain.',
+  'algorithm.gradientFlow.name': 'Gradient flow (continuous)',
+  'algorithm.gradientFlow.description':
+    'Each guest holds probabilities over the tables and flows downhill on an energy that counts feuding pairs sharing a table. Trust it only when it returns a verified plan: when it gets stuck, that says nothing about whether a plan exists.',
+  'complexity.gradientFlow':
+    'A continuous relaxation with no guarantee: it finds a plan on easy weddings but can settle into a frustrated local minimum on hard ones, and forcing it to always succeed would move the exponential cost into the length of the trajectory or the step size. It is not a decision procedure: “stuck” never means “no seating plan exists”.',
   'algorithm.greedy.name': 'Greedy (template)',
   'algorithm.greedy.description': 'Each guest takes the lowest free table and never moves. Fast but may give up.',
 
@@ -179,6 +184,7 @@ export const en = {
   'counters.noResult': 'No result yet',
   'result.found': 'Seating plan found',
   'result.none': 'No seating plan exists',
+  'result.stuck': 'Stuck in a frustrated local minimum (not a proof that no plan exists)',
   'result.limit': 'Step limit reached',
   'counters.splits': 'Splits',
   'counters.largestGroup': 'Largest group solved',

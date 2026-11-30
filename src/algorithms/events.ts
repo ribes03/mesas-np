@@ -1,6 +1,10 @@
 import type { Wedding } from '../model/types'
 
-export type SolverResult = 'found' | 'none' | 'limit'
+/**
+ * `stuck`: a method that is not exact (gradient flow) stopped without a plan. It says nothing
+ * about whether a plan exists; it is never the same as `none`.
+ */
+export type SolverResult = 'found' | 'none' | 'limit' | 'stuck'
 
 /** One step of a search. Algorithms emit these; they never draw anything. */
 export type SolverEvent =
@@ -17,6 +21,11 @@ export type SolverEvent =
   | { type: 'join' }
   // The guest chosen to break a group apart (tried at each free table in turn).
   | { type: 'bridge'; guest: number }
+  // Gradient flow: one integration step, with the energy, the conflicts of the hard (argmax) plan
+  // and every guest's distribution over the k tables (guest g, table t at g * k + t; 0..255).
+  | { type: 'flow'; energy: number; conflicts: number; distribution: Uint8Array }
+  // Gradient flow stopped moving with conflicts left: a frustrated local minimum.
+  | { type: 'converged'; conflicts: number }
   | { type: 'done'; result: SolverResult }
 
 /** Optional settings. An algorithm ignores the ones it does not use. */
@@ -25,6 +34,8 @@ export interface RunOptions {
   heuristic?: boolean
   /** Safety limit on emitted events; when reached the algorithm emits `done` with `limit`. */
   stepLimit?: number
+  /** Integration step dt of continuous methods (gradient flow). */
+  stepSize?: number
 }
 
 export const DEFAULT_STEP_LIMIT = 5_000_000
@@ -59,6 +70,13 @@ export interface Algorithm {
   emitsSplits?: boolean
   /** Left out of the Experiment's default series (it stays available as an option). */
   experimentOptIn?: boolean
+  /**
+   * Not a decision procedure: it may end with `stuck`, and only its `found` can be trusted.
+   * The Experiment charts its outcomes instead of a growth fit and cross-checks every `stuck`.
+   */
+  oneSided?: boolean
+  /** Whether the integration step dt changes anything for this algorithm. */
+  usesStepSize?: boolean
   complexity: Complexity
   /**
    * One-off work done before the first event that is not a step (e.g. the Jacobi rotations of

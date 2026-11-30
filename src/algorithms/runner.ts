@@ -10,6 +10,8 @@ export interface RunSummary {
   undos: number
   /** `split` events (only divide and conquer emits them). */
   splits: number
+  /** `flow` events: integration steps of a continuous method (0 for the others). */
+  iterations: number
   ms: number
 }
 
@@ -26,6 +28,7 @@ export function runToEnd(
   let seatings = 0
   let undos = 0
   let splits = 0
+  let iterations = 0
   let result: SolverResult | null = null
   for (const event of algorithm.run(wedding, k, options)) {
     if (event.type === 'done') {
@@ -41,8 +44,10 @@ export function runToEnd(
       undos++
     } else if (event.type === 'split') {
       splits++
+    } else if (event.type === 'flow') {
+      iterations++
     }
   }
   if (result === null) throw new Error(`Algorithm "${algorithm.id}" ended without a done event`)
-  return { result, plan, events, seatings, undos, splits, ms: performance.now() - start }
+  return { result, plan, events, seatings, undos, splits, iterations, ms: performance.now() - start }
 }

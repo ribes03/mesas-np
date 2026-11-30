@@ -1115,6 +1115,12 @@ h2.subhead {
   color: var(--signal);
 }
 
+.result--stuck {
+  color: var(--ochre);
+  border-color: var(--ochre);
+  border-style: dashed;
+}
+
 .result--limit {
   border-color: var(--ochre);
   color: var(--ochre);
