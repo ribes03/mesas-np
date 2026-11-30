@@ -1,5 +1,6 @@
 import type { FlowOutcome, Sweep } from '../experiment/runExperiment'
 import { useI18n } from '../i18n'
+import { xDigits } from './xDigits'
 import { RichText, SvgRichText } from './RichText'
 
 interface FlowOutcomesProps {
@@ -69,9 +70,10 @@ export function FlowOutcomes({ label, outcomes, sweep }: FlowOutcomesProps) {
               </text>
             </g>
           ))}
-          {outcomes.map((o) => (
+          {/* Label whole and half degrees only, so 2, 2.25, … 7 does not crowd the axis. */}
+          {outcomes.filter((o) => Number.isInteger(o.x * 2)).map((o) => (
             <text key={o.x} className="chart__xtick" x={x(o.x)} y={H - M.bottom + 20} textAnchor="middle">
-              {formatNumber(o.x, Number.isInteger(o.x) ? 0 : 1)}
+              {formatNumber(o.x, xDigits(o.x))}
             </text>
           ))}
         </g>
@@ -97,7 +99,7 @@ export function FlowOutcomes({ label, outcomes, sweep }: FlowOutcomesProps) {
                 <title>
                   {t(`flowExp.point.${line.key}`, {
                     axis: sweep === 'degree' ? 'd' : 'n',
-                    x: formatNumber(o.x, Number.isInteger(o.x) ? 0 : 1),
+                    x: formatNumber(o.x, xDigits(o.x)),
                     count: o[line.key],
                     runs: o.runs,
                   })}
@@ -138,7 +140,7 @@ export function FlowOutcomes({ label, outcomes, sweep }: FlowOutcomesProps) {
         <tbody>
           {outcomes.map((o) => (
             <tr key={o.x}>
-              <th scope="row">{formatNumber(o.x, Number.isInteger(o.x) ? 0 : 1)}</th>
+              <th scope="row">{formatNumber(o.x, xDigits(o.x))}</th>
               <td>{formatNumber(o.runs)}</td>
               <td>{formatNumber(o.found)}</td>
               <td>{formatNumber(o.stuck)}</td>

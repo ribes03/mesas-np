@@ -47,8 +47,8 @@ export const WALL_STOP_SIZES = 2
 
 export type Sweep = 'size' | 'degree'
 
-/** Average degrees of the difficulty sweep: 2, 2.5, …, 7. */
-export const DEGREE_SWEEP = [2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7]
+/** Average degrees of the difficulty sweep: 2, 2.25, …, 7 (fine enough to place the peak). */
+export const DEGREE_SWEEP = Array.from({ length: 21 }, (_, i) => 2 + i / 4)
 
 /** Exact method used to cross-check every `stuck` verdict of a one-sided method. */
 export const CROSS_CHECK = { algorithmId: 'backtracking', heuristic: true }
@@ -375,4 +375,45 @@ export function flowOutcomes(rows: ExperimentRow[], series: number, sweep: Sweep
         stuckUnknown: stuck.filter((r) => r.crossCheck !== 'found' && r.crossCheck !== 'none').length,
       }
     })
+}
+
+/** The hardness peak of one series in the difficulty sweep, and how steep it is on each side. */
+export interface HardnessPeak {
+  /** Average degree with the highest median (the first capped one when the limit cut it off). */
+  peak: number
+  median: number
+  /** Degrees whose median hit the step limit: the peak lies somewhere in [from, to]. Null if none. */
+  capped: { from: number; to: number } | null
+  /** Median at the peak divided by the median one degree below / above (when measured). */
+  left: { d: number; ratio: number; lowerBound: boolean } | null
+  right: { d: number; ratio: number; lowerBound: boolean } | null
+}
+
+/**
+ * Locates the peak of a difficulty sweep. Capped medians are lower bounds, so with any capped
+ * degree the peak is only known to lie in the capped range, and every ratio that involves a
+ * capped median is a lower bound ("at least").
+ */
+export function hardnessPeak(points: Pick<MedianPoint, 'n' | 'median' | 'capped'>[], span = 1): HardnessPeak | null {
+  const sorted = [...points].filter((p) => Number.isFinite(p.median)).sort((a, b) => a.n - b.n)
+  if (sorted.length === 0) return null
+  const cappedPoints = sorted.filter((p) => p.capped)
+  let top = sorted[0]
+  for (const p of sorted) if (p.median > top.median) top = p
+  if (cappedPoints.length) top = cappedPoints[0]
+  const at = (d: number) => sorted.find((p) => Math.abs(p.n - d) < 1e-9)
+  const side = (d: number) => {
+    const other = at(d)
+    if (!other || other.median <= 0) return null
+    return { d, ratio: top.median / other.median, lowerBound: top.capped && !other.capped }
+  }
+  return {
+    peak: top.n,
+    median: top.median,
+    capped: cappedPoints.length
+      ? { from: cappedPoints[0].n, to: cappedPoints[cappedPoints.length - 1].n }
+      : null,
+    left: side(top.n - span),
+    right: side(cappedPoints.length ? cappedPoints[cappedPoints.length - 1].n + span : top.n + span),
+  }
 }

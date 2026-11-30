@@ -259,6 +259,16 @@ export const en = {
   'experiment.fitExponential': 'measured $≈ {c} · {b}^n$',
   'experiment.fitScope': '{fit}, fitted on $n$ = {from} … {to} ({sizes} sizes, below the wall)',
   'chart.stepLimit': 'step limit {limit}',
+  'peak.title': 'Where it gets hard at $n$ = {n}',
+  'peak.line': '{series}, $n$ = {n}: {where}{sides}.',
+  'peak.where.at': 'peak at $d$ ≈ {d} (median {median} steps)',
+  'peak.where.capped': 'cut off by the step limit from $d$ = {from} to {to}, so the peak lies in there and its height is unknown',
+  'peak.left': '×{ratio} climbing from $d$ = {d}',
+  'peak.right': '÷{ratio} falling to $d$ = {d}',
+  'peak.how':
+    'The peak is the average degree with the highest median; the ratios compare it with one degree below and one above (≥ when the peak was cut off, so the real ratio is larger). Theory puts the threshold for 3 tables near $d$ ≈ 4.7 as $n$ grows: below it almost every wedding has a plan, above it almost none, and the hardest are close to it.',
+  'peak.compareTitle': 'The previous sweep at $n$ = {before}, to see the peak sharpen at $n$ = {after}',
+  'peak.next': 'To see who reaches furthest at the peak, set $d$ = {d}, vary the guests and compare the walls.',
   'wall.title': 'The wall at {limit} steps per run',
   'wall.notProof':
     'This is the **step limit you chose, not a proof**. A higher limit moves each wall a little further out; it never removes it. A base $b$ fitted on a small range does not predict larger $n$, and a curve that looks flat over the sizes measured is **not** evidence that a method is polynomial.',

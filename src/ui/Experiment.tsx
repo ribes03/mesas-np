@@ -7,12 +7,14 @@ import {
   experimentCsv,
   findWall,
   flowOutcomes,
+  hardnessPeak,
   medians,
   medianSetup,
   MIN_EXPERIMENT_N,
   type ExperimentConfig,
   type ExperimentRow,
   type ExperimentSeries,
+  type HardnessPeak,
   type Sweep,
   type Wall,
 } from '../experiment/runExperiment'
@@ -26,6 +28,7 @@ import { ExperimentChart, type ChartSeries } from './ExperimentChart'
 import { FlowOutcomes } from './FlowOutcomes'
 import { formatDuration } from './formatDuration'
 import { WallSummary, type EarlierWalls } from './WallSummary'
+import { PeakSummary, type EarlierPeaks } from './PeakSummary'
 
 export interface SeriesOption extends ExperimentSeries {
   label: string
@@ -57,12 +60,26 @@ const SERIES_COLORS = [
 ]
 
 /** A chart series plus what the text under the chart says about its wall. */
-type SeriesView = ChartSeries & { key: string; wallInfo: Wall | null; maxGuests: number | null; growth: GrowthFit }
+type SeriesView = ChartSeries & {
+  key: string
+  wallInfo: Wall | null
+  peak: HardnessPeak | null
+  maxGuests: number | null
+  growth: GrowthFit
+}
 
 /** A finished run, kept so the next one can be compared with it (walls at another step limit). */
 interface PastRun {
   config: ExperimentConfig
   walls: Map<string, Wall>
+  peaks: Map<string, HardnessPeak>
+}
+
+/** Same series, structure, seeds and step limit: only the size of the difficulty sweep may differ. */
+function sameExceptSize(a: ExperimentConfig, b: ExperimentConfig): boolean {
+  const strip = (c: ExperimentConfig) =>
+    JSON.stringify({ ...c, maxN: 0, minN: 0, sizeStep: 0, averageDegree: 0, stopAfterWall: false })
+  return strip(a) === strip(b)
 }
 
 /** Same weddings and series, only the step limit (and the stop-after-wall switch) may differ. */
@@ -155,6 +172,7 @@ export function Experiment({ seriesOptions, maxStepLimit, version }: ExperimentP
         fitText,
         wall: wall?.wall ?? null,
         wallInfo: wall,
+        peak: config.sweep === 'degree' ? hardnessPeak(points[i]) : null,
         maxGuests: option?.maxGuests ?? null,
         growth,
         key: keyOf(s),
@@ -188,7 +206,8 @@ export function Experiment({ seriesOptions, maxStepLimit, version }: ExperimentP
     // Keep the finished run, so this one can show how far each wall moved with another step limit.
     if (status === 'finished' && config) {
       const walls = new Map(chartSeries.flatMap((s) => (s.wallInfo ? [[s.key, s.wallInfo] as const] : [])))
-      setHistory((past) => [...past.slice(-7), { config, walls }])
+      const peaks = new Map(chartSeries.flatMap((s) => (s.peak ? [[s.key, s.peak] as const] : [])))
+      setHistory((past) => [...past.slice(-7), { config, walls, peaks }])
     }
     const next: ExperimentConfig = {
       ...DEFAULT_EXPERIMENT,
@@ -256,6 +275,17 @@ export function Experiment({ seriesOptions, maxStepLimit, version }: ExperimentP
       .find((p) => p.config !== config && p.config.stepLimit !== config.stepLimit && sameExceptLimit(p.config, config))
     return match ? { stepLimit: match.config.stepLimit, walls: match.walls } : null
   }, [history, config])
+  const earlierPeaks: EarlierPeaks | null = useMemo(() => {
+    if (!config || config.sweep !== 'degree') return null
+    const match = [...history]
+      .reverse()
+      .find((p) => p.config !== config && p.config.maxN !== config.maxN && sameExceptSize(p.config, config))
+    return match ? { n: match.config.maxN, peaks: match.peaks } : null
+  }, [history, config])
+  const peakRows =
+    config && config.sweep === 'degree' && rows.length > 0
+      ? chartSeries.flatMap((s) => (s.peak ? [{ key: s.key, label: s.label, peak: s.peak }] : []))
+      : []
   const wallRows =
     config && config.sweep === 'size' && rows.length > 0
       ? chartSeries.flatMap((s) =>
@@ -556,6 +586,7 @@ export function Experiment({ seriesOptions, maxStepLimit, version }: ExperimentP
               {config && wallRows.length > 0 && (
                 <WallSummary rows={wallRows} stepLimit={config.stepLimit} maxN={config.maxN} earlier={earlier} />
               )}
+              {config && peakRows.length > 0 && <PeakSummary rows={peakRows} n={config.maxN} earlier={earlierPeaks} />}
               {setupLines.length > 0 && (
                 <ul className="fits fits--setup">
                   {setupLines.map((line) => (

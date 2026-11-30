@@ -12,6 +12,7 @@ import {
   flowOutcomes,
   DEGREE_SWEEP,
   findWall,
+  hardnessPeak,
   seriesLabel,
   runExperiment,
   totalRuns,
@@ -266,6 +267,39 @@ describe('experiment', () => {
     expect([...new Set(rows.map((r) => r.degree))]).toEqual(DEGREE_SWEEP)
     expect(medians(rows, 1, 'degree')[0].map((p) => p.n)).toEqual(DEGREE_SWEEP)
     expect(experimentCsv(rows, sweep, '1.0.0')).toContain('# difficulty sweep: n = 12')
+  })
+
+  it('places the hardness peak and measures the climb on each side', () => {
+    const p = (n: number, median: number, capped = false) => ({ n, median, capped })
+    const curve = [p(3, 10), p(3.5, 40), p(4, 100), p(4.5, 1000), p(5, 200), p(5.5, 50)]
+    expect(hardnessPeak(curve)).toEqual({
+      peak: 4.5,
+      median: 1000,
+      capped: null,
+      left: { d: 3.5, ratio: 25, lowerBound: false },
+      right: { d: 5.5, ratio: 20, lowerBound: false },
+    })
+    // Cut off by the limit: the peak is only known to lie in the capped range; ratios are lower bounds.
+    const cut = hardnessPeak([p(3, 10), p(4, 100), p(4.5, 5000, true), p(5, 5000, true), p(6, 50)])!
+    expect(cut.capped).toEqual({ from: 4.5, to: 5 })
+    expect(cut.left).toBeNull()
+    expect(cut.right).toEqual({ d: 6, ratio: 100, lowerBound: true })
+    expect(hardnessPeak([])).toBeNull()
+  })
+
+  it('finds the peak of backtracking near the threshold in a real sweep', () => {
+    const sweep: ExperimentConfig = {
+      ...config,
+      maxN: 26,
+      samples: 10,
+      sweep: 'degree',
+      series: [{ algorithmId: 'backtracking', k: 3 }],
+    }
+    const peak = hardnessPeak(medians([...runExperiment(sweep, findAlgorithm)], 1, 'degree')[0])!
+    expect(peak.peak).toBeGreaterThanOrEqual(3.5)
+    expect(peak.peak).toBeLessThanOrEqual(5.5)
+    expect(peak.left!.ratio).toBeGreaterThan(1)
+    expect(peak.right!.ratio).toBeGreaterThan(1)
   })
 
   it('rejects series an algorithm cannot run', () => {

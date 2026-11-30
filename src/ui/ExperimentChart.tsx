@@ -1,4 +1,5 @@
 import { useI18n } from '../i18n'
+import { xDigits } from './xDigits'
 import { toPlainText } from './notation'
 import { SvgRichText } from './RichText'
 import { useMediaQuery } from './useMediaQuery'
@@ -213,7 +214,7 @@ export function ExperimentChart({ series, xMin, xMax, scale, axis = 'n', xGrid, 
                   t(p.capped ? 'chart.pointCapped' : p.limited ? 'chart.pointLimited' : 'chart.point', {
                     series: s.label,
                     axis: axis === 'd' ? '$d$' : '$n$',
-                    n: formatNumber(p.x, Number.isInteger(p.x) ? 0 : 1),
+                    n: formatNumber(p.x, xDigits(p.x)),
                     median: formatNumber(p.y, Number.isInteger(p.y) ? 0 : 1),
                     limited: p.limited,
                     runs: p.runs,

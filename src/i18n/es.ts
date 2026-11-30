@@ -258,6 +258,16 @@ export const es: Messages = {
   'experiment.fitExponential': 'medido $≈ {c} · {b}^n$',
   'experiment.fitScope': '{fit}, ajustado en $n$ = {from} … {to} ({sizes} tamaños, por debajo del muro)',
   'chart.stepLimit': 'límite de pasos {limit}',
+  'peak.title': 'Dónde se pone difícil con $n$ = {n}',
+  'peak.line': '{series}, $n$ = {n}: {where}{sides}.',
+  'peak.where.at': 'pico en $d$ ≈ {d} (mediana de {median} pasos)',
+  'peak.where.capped': 'cortado por el límite de pasos desde $d$ = {from} hasta {to}, así que el pico está ahí dentro y su altura no se conoce',
+  'peak.left': '×{ratio} al subir desde $d$ = {d}',
+  'peak.right': '÷{ratio} al bajar hasta $d$ = {d}',
+  'peak.how':
+    'El pico es el grado medio con la mediana más alta; los cocientes lo comparan con un grado menos y uno más (≥ cuando el pico quedó cortado, así que el cociente real es mayor). La teoría sitúa el umbral para 3 mesas cerca de $d$ ≈ 4,7 al crecer $n$: por debajo casi todas las bodas tienen reparto, por encima casi ninguna, y las más difíciles están cerca.',
+  'peak.compareTitle': 'El barrido anterior con $n$ = {before}, para ver cómo se afila el pico con $n$ = {after}',
+  'peak.next': 'Para ver quién llega más lejos en el pico, pon $d$ = {d}, varía los invitados y compara los muros.',
   'wall.title': 'El muro con {limit} pasos por ejecución',
   'wall.notProof':
     'Es el **límite de pasos elegido, no una demostración**. Un límite mayor aleja un poco cada muro; nunca lo quita. Un $b$ ajustado en un rango pequeño no predice $n$ mayores, y una curva que parece plana en los tamaños medidos **no** es prueba de que un método sea polinómico.',
