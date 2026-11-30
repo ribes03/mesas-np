@@ -50,6 +50,16 @@ describe('URL state', () => {
     expect(parseUrlState('?structure=nope', '').state.structure).toBe('random')
   })
 
+  it('carries the spectral view and the hall colouring only when not default', () => {
+    expect(serializeUrlState(DEFAULT_STATE).search).not.toMatch(/spectral|color/)
+    const { search } = serializeUrlState({ ...DEFAULT_STATE, spectral: true, color: 'cut' })
+    expect(search).toContain('spectral=1')
+    expect(search).toContain('color=cut')
+    expect(parseUrlState(search, '').state).toMatchObject({ spectral: true, color: 'cut' })
+    expect(parseUrlState('?color=cut', '').state.spectral).toBe(true)
+    expect(parseUrlState('?color=rainbow', '').state).toMatchObject({ spectral: false, color: 'tables' })
+  })
+
   it('ignores invalid values', () => {
     const { state } = parseUrlState('?n=999&k=7&difficulty=nope&seed=-1&step=x&lang=fr', '')
     expect(state.lang).toBeNull()

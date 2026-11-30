@@ -45,6 +45,7 @@ describe('design tokens', () => {
     const tokens = [
       'sheet', 'ink', 'ink-2', 'muted', 'hair', 'ruling', 'ruling-soft', 'ruling-faint', 'signal', 'ochre', 'field',
       'table-unseated', 'table-1', 'table-2', 'table-3', 'table-4', 'table-5', 'table-6',
+      'cut-minus', 'cut-plus', 'heat-0', 'heat-1', 'heat-2', 'heat-3', 'heat-4', 'heat-5', 'heat-6',
     ]
     for (const token of tokens) expect(root, token).toMatch(new RegExp(`--${token}:`))
   })
@@ -56,6 +57,7 @@ describe('design tokens', () => {
     )
     // tableColor builds --table-N from a template literal.
     used.delete('table-')
+    used.delete('heat-')
     for (const name of used) expect(root, name).toMatch(new RegExp(`--${name}:`))
   })
 })

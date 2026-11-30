@@ -44,6 +44,27 @@ describe('parseMath', () => {
   })
 })
 
+describe('subscripts and Greek letters', () => {
+  it('sets lowercase Greek letters in italic and _ as a subscript', () => {
+    expect(parseMath('λ_2')).toEqual([
+      { kind: 'variable', value: 'λ' },
+      { kind: 'sub', tokens: [{ kind: 'text', value: '2' }] },
+    ])
+    expect(parseMath('λ_{max}')).toEqual([
+      { kind: 'variable', value: 'λ' },
+      { kind: 'sub', tokens: [{ kind: 'text', value: 'max' }] },
+    ])
+  })
+
+  it('writes subscripts as Unicode in plain text', () => {
+    expect(toPlainText('$λ_2$')).toBe('λ₂')
+    expect(toPlainText('$λ_{max}$')).toBe('λₘₐₓ')
+    expect(toPlainText('$λ_{min}$')).toBe('λₘᵢₙ')
+    expect(toPlainText('$λ_{abc}$')).toBe('λabc')
+    expect(toPlainText('$e^{−tL}$')).toBe('e^−tL')
+  })
+})
+
 describe('parseRich', () => {
   it('splits prose, bold and math', () => {
     expect(parseRich('**Checking** costs $O(m)$.')).toEqual([

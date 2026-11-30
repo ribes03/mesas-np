@@ -30,7 +30,14 @@ export interface AppState {
   importedWedding: Wedding | null
   /** UI language from the link, if any. */
   lang: Language | null
+  /** Spectral view panel open. */
+  spectral: boolean
+  /** What the hall colours guests by (spectral view). */
+  color: HallColor
 }
+
+export type HallColor = 'tables' | 'cut' | 'heat'
+export const HALL_COLORS: HallColor[] = ['tables', 'cut', 'heat']
 
 /** Something in the link that was ignored, as a translation key and parameters. */
 export interface UrlWarning {
@@ -50,6 +57,8 @@ export const DEFAULT_STATE: AppState = {
   step: 0,
   importedWedding: null,
   lang: null,
+  spectral: false,
+  color: 'tables',
 }
 
 function readInt(params: URLSearchParams, key: string, min: number, max: number): number | undefined {
@@ -86,6 +95,10 @@ export function parseUrlState(search: string, hash: string): { state: AppState; 
 
   const lang = params.get('lang')
   state.lang = isLanguage(lang) ? lang : null
+  const color = params.get('color')
+  if (color && (HALL_COLORS as string[]).includes(color)) state.color = color as HallColor
+  // A colouring other than tables only exists inside the spectral view, so it opens it.
+  state.spectral = params.get('spectral') === '1' || state.color !== 'tables'
 
   const fragment = new URLSearchParams(hash.replace(/^#/, ''))
   const encoded = fragment.get('wedding')
@@ -122,6 +135,8 @@ export function serializeUrlState(state: AppState): SerializedUrl {
   if (state.stepLimit !== DEFAULT_STEP_LIMIT) params.set('limit', String(state.stepLimit))
   if (state.step > 0) params.set('step', String(state.step))
   if (state.lang) params.set('lang', state.lang)
+  if (state.spectral) params.set('spectral', '1')
+  if (state.spectral && state.color !== 'tables') params.set('color', state.color)
 
   let hash = ''
   let weddingIncluded = true

@@ -6,6 +6,7 @@ import {
   substitute,
   VERIFY_COMPLEXITY,
 } from './algorithms/complexity'
+import { chromaticNumber } from './algorithms/chromatic'
 import { ALGORITHMS, defaultAlgorithmFor, findAlgorithm } from './algorithms/registry'
 import { isComplete, isValidSeatingPlan, verify } from './algorithms/verify'
 import { defaultSeries } from './experiment/runExperiment'
@@ -25,6 +26,7 @@ import { parseWeddingFile, seatingPlanToJson, weddingToDimacs, weddingToJson } f
 import { generateByDifficulty } from './model/generator'
 import { randomSeed } from './model/random'
 import { formatBigCount, searchSpaceSize } from './model/searchSpace'
+import { cutSides, spectrumOf } from './model/spectral'
 import { UNSEATED, type Wedding } from './model/types'
 import {
   MAX_GUESTS,
@@ -34,6 +36,7 @@ import {
   serializeUrlState,
   TABLE_CHOICES,
   type AppState,
+  type HallColor,
 } from './model/urlState'
 import { Player } from './player/player'
 import { Controls, type AlgorithmOption, type WeddingSettings } from './ui/Controls'
@@ -41,10 +44,11 @@ import { Counters } from './ui/Counters'
 import { downloadText } from './ui/download'
 import { Experiment, type SeriesOption } from './ui/Experiment'
 import { formatDuration } from './ui/formatDuration'
-import { Hall } from './ui/Hall'
+import { Hall, type HallPaint } from './ui/Hall'
 import { ImportExport } from './ui/ImportExport'
 import { math, toPlainText } from './ui/notation'
 import { RichText } from './ui/RichText'
+import { SpectralPanel, type SpectralSummary } from './ui/SpectralPanel'
 import { Timeline } from './ui/Timeline'
 
 type Mode = 'idle' | 'playing' | 'solving'
@@ -172,6 +176,8 @@ export default function App() {
     checkMs: 0,
   })
   const [, rerender] = useReducer((x: number) => x + 1, 0)
+  const [spectralOpen, setSpectralOpen] = useState(initialUrl.state.spectral)
+  const [colouring, setColouring] = useState<HallColor>(initialUrl.state.color)
 
   const { n, k, difficulty, structure, seed, heuristic, stepLimit } = settings
   const importedWedding = imported?.wedding ?? null
@@ -272,6 +278,8 @@ export default function App() {
     step,
     importedWedding,
     lang: language,
+    spectral: spectralOpen,
+    color: colouring,
   })
   const { search: urlSearch, hash: urlHash } = serializeUrlState(appState(0))
   useEffect(() => {
@@ -397,6 +405,31 @@ export default function App() {
     guestsNote = describeGrowth({ n: guests, m: feuds }, { n: guests + 1, m: nextFeuds }, k, i18n)
   }
 
+  // Spectral view: computed only while the panel is open (polynomial, a few milliseconds).
+  const spectrum = useMemo(() => (spectralOpen ? spectrumOf(wedding) : null), [spectralOpen, wedding])
+  const chromatic = useMemo(() => (spectralOpen ? chromaticNumber(wedding) : null), [spectralOpen, wedding])
+  const sides = useMemo(() => (spectrum?.fiedlerVector ? cutSides(spectrum.fiedlerVector) : null), [spectrum])
+  const spectralSummary: SpectralSummary | null = spectrum && {
+    guests,
+    components: spectrum.components,
+    fiedlerValue: spectrum.fiedlerValue,
+    adjacencyMax: spectrum.adjacencyMax,
+    adjacencyMin: spectrum.adjacencyMin,
+    hoffmanRaw: spectrum.hoffmanRaw,
+    hoffman: spectrum.hoffman,
+    chromatic,
+    sweeps: spectrum.sweeps,
+    rotations: spectrum.rotations,
+    cut: sides && {
+      minus: sides.filter((s) => s < 0).length,
+      plus: sides.filter((s) => s > 0).length,
+      zero: sides.filter((s) => s === 0).length,
+      crossing: wedding.feuds.filter((f) => sides[f.a] * sides[f.b] < 0).length,
+    },
+  }
+  let paint: HallPaint | null = null
+  if (spectralOpen && !manualMode && colouring === 'cut' && sides) paint = { kind: 'cut', sides }
+
   const lastEvent = player.lastEvent()
   const activeGuest = manualMode ? null : lastEvent && 'guest' in lastEvent ? lastEvent.guest : null
   const plan = manualMode ? manualPlan : [...player.plan]
@@ -521,6 +554,7 @@ export default function App() {
             currentGroup={manualMode ? -1 : (player.splitStack[0]?.current ?? -1)}
             nestedSplits={manualMode ? 0 : Math.max(0, player.splitStack.length - 1)}
             bridge={manualMode || !algorithm.emitsSplits || player.atEnd ? -1 : player.bridge}
+              paint={paint}
             />
             {manualMode ? (
               <section className="panel manual" aria-label={t('manual.title')}>
@@ -564,6 +598,15 @@ export default function App() {
                 onSeek={seek}
               />
             )}
+            <SpectralPanel
+              open={spectralOpen}
+              onToggle={setSpectralOpen}
+              summary={spectralSummary}
+              k={k}
+              colouring={colouring}
+              onColouring={setColouring}
+              manualMode={manualMode}
+            />
           </div>
 
           <Counters

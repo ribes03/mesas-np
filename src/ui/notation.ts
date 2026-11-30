@@ -1,8 +1,9 @@
 /**
  * Mathematical notation in plain strings, rendered the way a typeset paper would.
  *
- * Inside a math run, single Latin letters are variables (set in italic), `^x` or `^{...}`
- * is a superscript, and everything else (digits, operators, "O", words) stays upright.
+ * Inside a math run, single Latin letters and lowercase Greek letters are variables (set in
+ * italic), `^x` or `^{...}` is a superscript, `_x` or `_{...}` a subscript, and everything else
+ * (digits, operators, "O", words) stays upright.
  * In translated texts, math runs are delimited with `$...$`, as in LaTeX.
  */
 
@@ -10,6 +11,7 @@ export type MathToken =
   | { kind: 'text'; value: string }
   | { kind: 'variable'; value: string }
   | { kind: 'sup'; tokens: MathToken[] }
+  | { kind: 'sub'; tokens: MathToken[] }
 
 /** Letters that stay upright even when alone: the "O" of Big-O. */
 const UPRIGHT = new Set(['O'])
@@ -37,14 +39,20 @@ export function parseMath(source: string): MathToken[] {
   let i = 0
   while (i < source.length) {
     const char = source[i]
-    if (char === '^') {
+    if (char === '^' || char === '_') {
       const { body, end } = readSuperscript(source, i + 1)
       if (body) {
         flush()
-        tokens.push({ kind: 'sup', tokens: parseMath(body) })
+        tokens.push({ kind: char === '^' ? 'sup' : 'sub', tokens: parseMath(body) })
         i = end
         continue
       }
+    }
+    if (/[α-ω]/.test(char)) {
+      flush()
+      tokens.push({ kind: 'variable', value: char })
+      i++
+      continue
     }
     if (/[A-Za-z]/.test(char)) {
       const word = /^[A-Za-z]+/.exec(source.slice(i))![0]
@@ -89,6 +97,11 @@ const SUPERSCRIPT_CHARS: Record<string, string> = {
   '-': '⁻', '−': '⁻', '+': '⁺', n: 'ⁿ', i: 'ⁱ', k: 'ᵏ', m: 'ᵐ',
 }
 
+const SUBSCRIPT_CHARS: Record<string, string> = {
+  '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉',
+  '-': '₋', '−': '₋', '+': '₊', a: 'ₐ', e: 'ₑ', i: 'ᵢ', j: 'ⱼ', k: 'ₖ', m: 'ₘ', n: 'ₙ', o: 'ₒ', t: 'ₜ', x: 'ₓ',
+}
+
 /**
  * The same notation as plain Unicode, for places that cannot hold markup (select options,
  * tooltips, aria-labels, the tab title): "O(k^n)" → "O(kⁿ)", "$P$ vs $NP$" → "P vs NP".
@@ -98,15 +111,18 @@ export function toPlainText(source: string): string {
   let out = ''
   let i = 0
   while (i < withoutMarks.length) {
-    if (withoutMarks[i] === '^') {
+    const mark = withoutMarks[i]
+    if (mark === '^' || mark === '_') {
+      const chars = mark === '^' ? SUPERSCRIPT_CHARS : SUBSCRIPT_CHARS
       const { body, end } = readSuperscript(withoutMarks, i + 1)
-      if (body && [...body].every((c) => c in SUPERSCRIPT_CHARS)) {
-        out += [...body].map((c) => SUPERSCRIPT_CHARS[c]).join('')
+      if (body && [...body].every((c) => c in chars)) {
+        out += [...body].map((c) => chars[c]).join('')
         i = end
         continue
       }
       if (body) {
-        out += `^${body}`
+        // No Unicode form: a subscript word is simply appended (λ_{max} → λmax).
+        out += mark === '^' ? `^${body}` : body
         i = end
         continue
       }

@@ -4,6 +4,7 @@ function renderTokens(tokens: MathToken[]): React.ReactNode[] {
   return tokens.map((token, i) => {
     if (token.kind === 'variable') return <var key={i}>{token.value}</var>
     if (token.kind === 'sup') return <sup key={i}>{renderTokens(token.tokens)}</sup>
+    if (token.kind === 'sub') return <sub key={i}>{renderTokens(token.tokens)}</sub>
     return token.value
   })
 }
@@ -33,14 +34,15 @@ export function RichText({ text }: { text: string }) {
 function svgTokens(tokens: MathToken[], raised = false): React.ReactNode[] {
   return tokens.map((token, i) => {
     if (token.kind === 'variable') return <tspan key={i} fontStyle="italic">{token.value}</tspan>
-    if (token.kind === 'sup') {
-      // Raise, then come back down so the text after the exponent sits on the baseline.
+    if (token.kind === 'sup' || token.kind === 'sub') {
+      // Raise (or lower), then come back so the text after it sits on the baseline.
+      const shift = token.kind === 'sup' ? 0.45 : -0.25
       return (
         <tspan key={i}>
-          <tspan dy="-0.45em" fontSize="0.72em">
+          <tspan dy={`${-shift}em`} fontSize="0.72em">
             {svgTokens(token.tokens, true)}
           </tspan>
-          <tspan dy="0.45em">{'​'}</tspan>
+          <tspan dy={`${shift}em`}>{'​'}</tspan>
         </tspan>
       )
     }

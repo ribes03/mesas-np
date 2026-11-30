@@ -230,4 +230,40 @@ export const es: Messages = {
   'chart.yAxisLog': 'Mediana de pasos (escala logarítmica)',
   'chart.point': '{series}, $n$ = {n}: mediana {median} pasos',
   'chart.pointLimited': '{series}, $n$ = {n}: mediana {median} pasos ({limited} ejecuciones alcanzaron el límite)',
+
+  // Vista espectral
+  'spectral.title': 'Vista espectral',
+  'spectral.components': 'Componentes conexas',
+  'spectral.componentsValue': '{count} (multiplicidad del autovalor 0 de la Laplaciana $L = D − A$)',
+  'spectral.fiedler': 'Valor de Fiedler',
+  'spectral.fiedlerValue': '$λ_2$ = {value}: la boda es conexa; cuanto mayor, más cuesta partirla en dos',
+  'spectral.fiedlerZero': '$λ_2$ = 0: la boda se rompe en trozos separados',
+  'spectral.hoffman': 'Cota inferior de Hoffman',
+  'spectral.hoffmanValue': '$⌈1 + λ_{max} / (−λ_{min})⌉ = ⌈1 + {top} / {bottom}⌉ = ⌈{raw}⌉$ = **{bound}** mesas',
+  'spectral.hoffmanNoFeuds': 'sin parejas enfadadas: **{bound}** mesa',
+  'spectral.tables': 'Mesas',
+  'spectral.tablesKnown': '$k$ = {k} elegidas · mínimo real $χ$ = **{chromatic}**',
+  'spectral.tablesUnknown': '$k$ = {k} elegidas · mínimo real $χ$ desconocido (su búsqueda agotó el presupuesto de pasos)',
+  'spectral.verdictTooFew': 'La cota sola demuestra que $k$ = {k} mesas no bastan: hacen falta al menos {bound}.',
+  'spectral.verdictUnknown': 'Hacen falta al menos {bound} mesas; el mínimo real no se resolvió dentro del presupuesto.',
+  'spectral.verdictTight': 'Ajustada aquí: la cota {bound} coincide con el mínimo real.',
+  'spectral.verdictLoose': 'Holgada aquí: la cota dice {bound} y el mínimo real es {chromatic}.',
+  'spectral.cost':
+    'Se calcula una vez por boda con el método de Jacobi: {sweeps} barridos, {rotations} rotaciones (cada una actualiza $O(n)$ entradas; $O(n^3)$ por barrido). Es polinómico y no cuenta como pasos.',
+  'spectral.colourBy': 'Colorear invitados por',
+  'spectral.colour.tables': 'mesas',
+  'spectral.colour.cut': 'corte espectral',
+  'spectral.colour.heat': 'calor',
+  'spectral.manualNote': 'El modo manual mantiene los colores de las mesas.',
+  'spectral.cutSummary':
+    'Signo de cada invitado en el autovector de Fiedler: {minus} invitados en el lado −, {plus} en el lado +; {crossing} parejas enfadadas cruzan el corte (discontinuas).',
+  'spectral.cutZero': '{count} invitados quedan justo sobre el corte (0).',
+  'spectral.cutDisconnected': 'Con $λ_2$ = 0 el corte solo separa trozos que ya están separados.',
+  'spectral.caveat':
+    'Son cotas y pistas en tiempo polinómico, no la respuesta exacta: hay grafos coespectrales (mismos autovalores) que necesitan distinto número de mesas, así que el espectro no decide si existe un reparto.',
+  'spectral.thetaTitle': 'Theta de Lovász',
+  'spectral.thetaBody':
+    'El refuerzo natural es la función theta de Lovász $ϑ$, una cota calculada con programación semidefinida que siempre queda entre el número de clique y el número cromático, y es exacta en los grafos perfectos. Esta demo no la calcula: un resolvedor de programación semidefinida queda fuera de alcance.',
+  'hall.cutSide': '{name}: lado {side} del corte espectral',
+  'hall.heatValue': '{name}: calor {percent} % de la unidad',
 }

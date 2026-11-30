@@ -6,6 +6,20 @@ import { groupLetter } from './groupLetter'
 import { RichText } from './RichText'
 import { tableColor, tableTextColor } from './tableColors'
 
+/**
+ * Colouring the hall by something other than tables (spectral view):
+ * - cut: side of each guest in the Fiedler cut (−1, +1, or 0 on the cut);
+ * - heat: level 0..1 on the sequential scale, heat in percent of the unit, and the source guest.
+ */
+export type HallPaint =
+  | { kind: 'cut'; sides: ArrayLike<number> }
+  | { kind: 'heat'; levels: ArrayLike<number>; percents: ArrayLike<number>; source: number }
+
+/** Steps of the sequential heat scale (--heat-0 … --heat-6 in index.css). */
+const HEAT_STEPS = 7
+const heatStep = (level: number) => Math.max(0, Math.min(HEAT_STEPS - 1, Math.round(level * (HEAT_STEPS - 1))))
+const SIGN = ['−', '0', '+']
+
 interface HallProps {
   wedding: Wedding
   plan: SeatingPlan
@@ -24,6 +38,8 @@ interface HallProps {
   currentGroup?: number
   /** The current bridge guest, or -1. */
   bridge?: number
+  /** Colour guests by the spectral cut or by heat instead of by table. */
+  paint?: HallPaint | null
 }
 
 /** Each group gets its own stroke pattern, so groups differ without relying on colour. */
@@ -44,6 +60,7 @@ function HallView({
   currentGroup = -1,
   bridge = -1,
   nestedSplits = 0,
+  paint = null,
 }: HallProps) {
   const { t, formatNumber } = useI18n()
   const n = wedding.guests.length
@@ -80,6 +97,28 @@ function HallView({
 
   const isLastConflict = (f: Feud) => conflict !== null && f.a === conflict.a && f.b === conflict.b
   const clash = (f: Feud) => plan[f.a] !== 0 && plan[f.a] === plan[f.b]
+  const crossesCut = (f: Feud) =>
+    paint?.kind === 'cut' && paint.sides[f.a] !== 0 && paint.sides[f.b] !== 0 && paint.sides[f.a] !== paint.sides[f.b]
+  /** Fill, inner mark and its colour of a guest node under the current colouring. */
+  const look = (i: number, table: number): { fill: string; mark: string | null; ink: string } => {
+    if (paint?.kind === 'cut') {
+      const side = Math.sign(paint.sides[i])
+      return {
+        fill: side < 0 ? 'var(--cut-minus)' : side > 0 ? 'var(--cut-plus)' : 'var(--table-unseated)',
+        mark: SIGN[side + 1],
+        ink: side > 0 ? 'var(--field)' : 'var(--ink)',
+      }
+    }
+    if (paint?.kind === 'heat') {
+      const step = heatStep(paint.levels[i])
+      return {
+        fill: `var(--heat-${step})`,
+        mark: String(Math.round(paint.percents[i])),
+        ink: step >= 4 ? 'var(--field)' : 'var(--ink)',
+      }
+    }
+    return { fill: tableColor(table), mark: table ? String(table) : null, ink: tableTextColor(table) }
+  }
 
   return (
     <figure className="hall">
@@ -100,8 +139,8 @@ function HallView({
                 y1={p.y}
                 x2={q.x}
                 y2={q.y}
-                className={clash(f) ? 'feud feud--clash' : 'feud'}
-                strokeDasharray={isLastConflict(f) ? '6 4' : undefined}
+                className={clash(f) ? 'feud feud--clash' : crossesCut(f) ? 'feud feud--cut' : 'feud'}
+                strokeDasharray={isLastConflict(f) ? '6 4' : crossesCut(f) && !clash(f) ? '4 3' : undefined}
               />
             )
           })}
@@ -144,9 +183,16 @@ function HallView({
                   ? 'end'
                   : 'middle'
             const rotation = radialNames ? `rotate(${leftHalf ? degrees + 180 : degrees} ${lx} ${ly})` : undefined
-            const label = table
+            const tableLabel = table
               ? t('hall.guestAtTable', { name: names[i], table })
               : t('hall.guestUnseated', { name: names[i] })
+            const { fill, mark, ink } = look(i, table)
+            const label =
+              paint?.kind === 'cut'
+                ? `${tableLabel} · ${t('hall.cutSide', { name: names[i], side: SIGN[Math.sign(paint.sides[i]) + 1] })}`
+                : paint?.kind === 'heat'
+                  ? `${tableLabel} · ${t('hall.heatValue', { name: names[i], percent: mark ?? '0' })}`
+                  : tableLabel
             return (
               <g
                 key={guest.id}
@@ -179,21 +225,24 @@ function HallView({
                       .join(' ')}
                   />
                 )}
-                <circle cx={x} cy={y} r={nodeRadius} style={{ fill: tableColor(table) }} className="guest__node" />
-                {table === 0 && groupOf[i] >= 0 && nodeRadius >= 7 && (
+                {paint?.kind === 'heat' && paint.source === i && (
+                  <circle cx={x} cy={y} r={nodeRadius + 7} className="guest__source" />
+                )}
+                <circle cx={x} cy={y} r={nodeRadius} style={{ fill }} className="guest__node" />
+                {!paint && table === 0 && groupOf[i] >= 0 && nodeRadius >= 7 && (
                   <text x={x} y={y} className="guest__letter" fontSize={nodeRadius * 0.9}>
                     {groupLetter(groupOf[i])}
                   </text>
                 )}
-                {table !== 0 && nodeRadius >= 7 && (
+                {mark !== null && nodeRadius >= 7 && (
                   <text
                     x={x}
                     y={y}
                     className="guest__table"
-                    fontSize={nodeRadius * 0.95}
-                    style={{ fill: tableTextColor(table) }}
+                    fontSize={nodeRadius * (mark.length > 2 ? 0.7 : 0.95)}
+                    style={{ fill: ink }}
                   >
-                    {table}
+                    {mark}
                   </text>
                 )}
                 {showNames && (

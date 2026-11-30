@@ -231,6 +231,42 @@ export const en = {
   'chart.yAxisLog': 'Median steps (log scale)',
   'chart.point': '{series}, $n$ = {n}: median {median} steps',
   'chart.pointLimited': '{series}, $n$ = {n}: median {median} steps ({limited} runs hit the step limit)',
+
+  // Spectral view
+  'spectral.title': 'Spectral view',
+  'spectral.components': 'Connected components',
+  'spectral.componentsValue': '{count} (multiplicity of eigenvalue 0 of the Laplacian $L = D − A$)',
+  'spectral.fiedler': 'Fiedler value',
+  'spectral.fiedlerValue': '$λ_2$ = {value}: the wedding is connected; the larger, the harder to cut in two',
+  'spectral.fiedlerZero': '$λ_2$ = 0: the wedding falls apart into separate pieces',
+  'spectral.hoffman': 'Hoffman lower bound',
+  'spectral.hoffmanValue': '$⌈1 + λ_{max} / (−λ_{min})⌉ = ⌈1 + {top} / {bottom}⌉ = ⌈{raw}⌉$ = **{bound}** tables',
+  'spectral.hoffmanNoFeuds': 'no feuding pairs: **{bound}** table',
+  'spectral.tables': 'Tables',
+  'spectral.tablesKnown': '$k$ = {k} chosen · true minimum $χ$ = **{chromatic}**',
+  'spectral.tablesUnknown': '$k$ = {k} chosen · true minimum $χ$ unknown (the search for it hit its step budget)',
+  'spectral.verdictTooFew': 'The bound alone proves that $k$ = {k} tables cannot be enough: at least {bound} are needed.',
+  'spectral.verdictUnknown': 'At least {bound} tables are needed; the true minimum was not settled within the budget.',
+  'spectral.verdictTight': 'Tight here: the bound {bound} equals the true minimum.',
+  'spectral.verdictLoose': 'Loose here: the bound says {bound}, the true minimum is {chromatic}.',
+  'spectral.cost':
+    'Computed once per wedding with the Jacobi method: {sweeps} sweeps, {rotations} rotations (each updates $O(n)$ entries; $O(n^3)$ work per sweep). Polynomial, and not counted as steps.',
+  'spectral.colourBy': 'Colour guests by',
+  'spectral.colour.tables': 'tables',
+  'spectral.colour.cut': 'spectral cut',
+  'spectral.colour.heat': 'heat',
+  'spectral.manualNote': 'Manual mode keeps the table colours.',
+  'spectral.cutSummary':
+    'Sign of each guest in the Fiedler eigenvector: {minus} guests on the − side, {plus} on the + side; {crossing} feuding pairs cross the cut (dashed).',
+  'spectral.cutZero': '{count} guests sit exactly on the cut (0).',
+  'spectral.cutDisconnected': 'With $λ_2$ = 0 the cut only separates pieces that are already apart.',
+  'spectral.caveat':
+    'These are polynomial-time bounds and hints, not the exact answer: cospectral graphs (same eigenvalues) can need different numbers of tables, so the spectrum does not decide whether a seating plan exists.',
+  'spectral.thetaTitle': 'Lovász theta',
+  'spectral.thetaBody':
+    'The natural strengthening is the Lovász theta function $ϑ$, a bound computed by semidefinite programming that always lies between the clique number and the chromatic number, and is exact for perfect graphs. This demo does not compute it: a semidefinite-programming solver is out of scope.',
+  'hall.cutSide': '{name}: side {side} of the spectral cut',
+  'hall.heatValue': '{name}: heat {percent}% of the unit',
 }
 
 export type MessageKey = keyof typeof en

@@ -60,6 +60,17 @@
   --table-5: #b5652b;
   --table-6: #4f6d7a;
 
+  /* Spectral view: the two sides of the Fiedler cut, and a sequential heat scale (cool to hot). */
+  --cut-minus: #e6dcc2;
+  --cut-plus: #3f5068;
+  --heat-0: #f2f1ec;
+  --heat-1: #efdfb8;
+  --heat-2: #e4c47e;
+  --heat-3: #d3a04a;
+  --heat-4: #ac7623;
+  --heat-5: #7f5314;
+  --heat-6: #4f330a;
+
   --text-xs: 0.78rem;
   --text-sm: 0.875rem;
   --text-md: 1rem;
@@ -124,6 +135,13 @@ sup {
   font-size: 0.7em;
   line-height: 0;
   vertical-align: 0.55em;
+  margin-left: 0.02em;
+}
+
+sub {
+  font-size: 0.7em;
+  line-height: 0;
+  vertical-align: -0.25em;
   margin-left: 0.02em;
 }
 
@@ -769,6 +787,142 @@ h2.subhead {
 
 .gain .math {
   white-space: normal;
+}
+
+/* Spectral view in the hall: feuds crossing the Fiedler cut are dashed ink; the heat source
+   carries a double ring. */
+.feud--cut {
+  stroke: var(--ink-2);
+  stroke-width: 1.3;
+}
+
+.guest__source {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.2;
+  stroke-dasharray: 2 2;
+}
+
+/* ---------- Spectral view ---------- */
+
+.spectral {
+  border-top: 1px solid var(--hair);
+  padding-top: 0.6rem;
+}
+
+.spectral > summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.spectral > summary::-webkit-details-marker {
+  display: none;
+}
+
+.spectral > summary::before {
+  content: '▸';
+  color: var(--ruling);
+  font-size: var(--text-sm);
+}
+
+.spectral[open] > summary::before {
+  content: '▾';
+}
+
+.spectral > summary h2 {
+  margin: 0;
+}
+
+.spectral__facts {
+  margin: 0.4rem 0 0;
+  display: grid;
+}
+
+.spectral__facts > div {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  gap: 0.8rem;
+  padding: 0.28rem 0;
+  border-bottom: 1px solid var(--hair);
+  font-size: var(--text-sm);
+}
+
+.spectral__facts dt {
+  color: var(--ink-2);
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.05em;
+}
+
+.spectral__facts dd {
+  margin: 0;
+}
+
+.spectral__facts .math {
+  white-space: normal;
+}
+
+.spectral__verdict {
+  margin: 0.5rem 0 0.1rem;
+  font-size: var(--text-sm);
+}
+
+.spectral__colouring {
+  margin-top: 0.6rem;
+}
+
+.spectral__cut,
+.spectral__caveat,
+.spectral__heat {
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+  margin: 0.4rem 0;
+}
+
+.spectral__caveat {
+  font-style: italic;
+}
+
+.swatch {
+  display: inline-block;
+  min-width: 1.2rem;
+  text-align: center;
+  font-weight: 600;
+  border: 1px solid var(--ink);
+  line-height: 1.2;
+}
+
+.swatch--minus {
+  background: var(--cut-minus);
+  color: var(--ink);
+}
+
+.swatch--plus {
+  background: var(--cut-plus);
+  color: var(--field);
+}
+
+.spectral__theta {
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+.spectral__theta summary {
+  cursor: pointer;
+  color: var(--ink);
+}
+
+.spectral__theta p {
+  margin: 0.3rem 0 0;
+}
+
+@media (max-width: 640px) {
+  .spectral__facts > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.1rem;
+  }
 }
 
 /* ---------- Timeline and manual mode ---------- */
