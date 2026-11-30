@@ -63,6 +63,15 @@ Usa siempre estos términos, tanto en pantalla como en el código:
 | Barra de tiempo | Timeline |
 | Copiar enlace | Copy link |
 | Importar / exportar | Import / Export |
+| Vista espectral | Spectral view |
+| Laplaciana | Laplacian |
+| Autovalor / autovector | Eigenvalue / eigenvector |
+| Valor de Fiedler | Fiedler value |
+| Corte espectral | Spectral cut |
+| Componentes conexas | Connected components |
+| Cota inferior | Lower bound |
+| Orden espectral | Spectral ordering |
+| Difusión de calor | Heat diffusion |
 
 ## Interfaz en inglés y español
 
@@ -118,12 +127,15 @@ src/
     format.ts         importar y exportar bodas (JSON y DIMACS .col)
     urlState.ts       estado de la aplicación <-> parámetros de la URL
     searchSpace.ts    kⁿ con BigInt y su formato
+    spectral.ts       Laplaciana, método de Jacobi, componentes, valor de Fiedler, cota de Hoffman, calor
     errors.ts         errores con clave de traducción
   algorithms/
     verify.ts         verificador
     twoTables.ts      propagación en cadena (BFS)
     backtracking.ts   backtracking para k mesas
     divideAndConquer.ts  divide y vencerás: grupos independientes e invitado puente
+    spectralOrdering.ts  retroceso que ramifica en el orden del vector de Fiedler
+    chromatic.ts      número mínimo de mesas (cuando se puede calcular con un presupuesto de pasos)
     events.ts         tipos de evento que emiten los algoritmos
     registry.ts       lista de algoritmos disponibles
     TEMPLATE.ts       ejemplo mínimo comentado para añadir un algoritmo
@@ -139,6 +151,7 @@ src/
     Experiment.tsx    controles del Experimento
     ExperimentChart.tsx  gráfica de pasos frente a n sobre papel semilogarítmico
     LogRuler.tsx      regla logarítmica de pasos frente a la cota
+    SpectralPanel.tsx vista espectral: componentes, valor de Fiedler, cota de Hoffman, corte y calor
     notation.ts       notación matemática: cursivas, superíndices, texto plano
     RichText.tsx      texto traducido con **negrita** y $fórmulas$
   experiment/         ejecución del Experimento, ajustes y Web Worker
@@ -169,6 +182,7 @@ interface Algorithm {
   supports(k: number): boolean; // p. ej. la propagación solo admite k = 2
   usesHeuristic?: boolean;      // si la casilla de heurística le afecta
   complexity: Complexity;       // ver abajo
+  setupCost?(wedding: Wedding): number; // trabajo previo único que no son pasos (p. ej. rotaciones de Jacobi)
   run(wedding: Wedding, k: number, options?: { heuristic?: boolean; stepLimit?: number }): Generator<SolverEvent>;
 }
 ```
@@ -244,6 +258,15 @@ Requisitos:
 - Cuando una rama falla, emite `unseat` de todo lo sentado dentro de ella, de modo que reproducir los eventos siempre coincide con el estado real.
 - Coste: notación `O(k^n)`, tipo exponencial. La explicación dice con honestidad que no hay demostrada una cota mejor en el peor caso para este método en general, y que se vuelve rápido cuando la boda se rompe en grupos pequeños independientes.
 
+### 5. Orden espectral (`spectralOrdering.ts`)
+
+Id `spectralOrdering`; nombre "Spectral ordering" / "Orden espectral". Es el mismo retroceso (misma maquinaria, mismos eventos, misma ruptura de simetría y mismo límite de pasos), pero recorre a los invitados ordenados por su entrada en el vector de Fiedler (de menor a mayor; a igualdad, por índice), de modo que los invitados cercanos en el grafo se deciden seguidos.
+
+- La casilla de heurística sigue funcionando como interruptor de ablación: con ella activa se usa DSATUR y el orden espectral solo desempata.
+- La descomposición espectral se calcula una vez antes del primer evento. Ese trabajo no son pasos: no cuenta para los contadores ni para el límite. Se declara aparte con `setupCost` (número de rotaciones de Jacobi).
+- Coste: `O(k^n)`, exponencial. La explicación dice que el orden es una heurística sin ganancia demostrada en el peor caso.
+- Da los mismos veredictos que el retroceso en todas las pruebas cruzadas.
+
 ## Generador de bodas
 
 - Parámetros: `n`, grado medio (parejas enfadadas por invitado), semilla.
@@ -269,6 +292,8 @@ En todo el documento, n = invitados, m = parejas enfadadas, k = mesas. Una peque
 - Propagación, 2 mesas: O(n + m), polinómico.
 - Retroceso, k mesas: O(k^n) en el peor caso, exponencial.
 - Divide y vencerás, k mesas: O(k^n) en el peor caso, exponencial; no hay cota mejor demostrada en general.
+- Orden espectral, k mesas: O(k^n) en el peor caso, exponencial; el orden es una heurística.
+- Descomposición espectral (método de Jacobi): O(n³) operaciones por barrido; polinómica.
 - Probar todos los repartos: k^n repartos, exponencial.
 
 ### Dónde aparece
@@ -338,14 +363,52 @@ Una sola página con tres zonas.
 - Dibuja las medianas en una gráfica SVG: eje X = n, eje Y = pasos, con interruptor de escala lineal / logarítmica.
 - En escala logarítmica la curva de 3 mesas debe verse como una recta ascendente y la de 2 mesas casi plana.
 - Se ejecuta en un Web Worker para no bloquear la página; muestra progreso y permite cancelar.
-- El usuario elige qué algoritmos comparar (cualquier par algoritmo y mesas que el algoritmo admita) y la estructura de las bodas. Una serie por algoritmo, cada una con su ajuste y su b. Los valores por defecto reproducen la gráfica de siempre: propagación con 2 mesas y retroceso con 3, bodas `random`.
+- El usuario elige qué algoritmos comparar (cualquier par algoritmo y mesas que el algoritmo admita, incluido el orden espectral) y la estructura de las bodas. El trabajo previo de un método (`setupCost`, p. ej. las rotaciones de Jacobi del orden espectral) se cuenta aparte, nunca en los pasos ni en el ajuste; la página explica cómo se cuenta y muestra su mediana. Una serie por algoritmo, cada una con su ajuste y su b. Los valores por defecto reproducen la gráfica de siempre: propagación con 2 mesas y retroceso con 3, bodas `random`.
 - **Ejecuciones que alcanzan el límite de pasos**: cuentan en la mediana con el valor del límite (cota inferior). Si la propia mediana depende de una ejecución cortada, el punto se dibuja hueco y ese tamaño no entra en el ajuste, para no sesgarlo hacia abajo. Cada ajuste indica cuántos tamaños usó y el mayor n incluido; con menos de 4 tamaños válidos no se dibuja ajuste y se explica el motivo.
+
+## Vista espectral
+
+Un panel plegable "Spectral view" / "Vista espectral", cerrado por defecto, bajo el salón. Todo lo que muestra se calcula en tiempo polinómico a partir de la boda, sin dependencias.
+
+### Cálculo (`model/spectral.ts`)
+
+- Laplaciana densa y simétrica L = D − A (grados menos adyacencia); n ≤ 60, así que una matriz densa basta.
+- Método de autovalores de Jacobi para matrices simétricas (barridos cíclicos con rotaciones), con tolerancia relativa y un máximo de barridos; devuelve todos los autovalores (ordenados) y autovectores, y cuenta barridos y rotaciones.
+- Se derivan:
+  - la multiplicidad del autovalor 0 (dentro de la tolerancia), que es el número de componentes conexas;
+  - el valor de Fiedler λ₂ (segundo autovalor más pequeño de L) y su autovector; λ₂ = 0 si y solo si la boda no es conexa;
+  - la cota inferior de Hoffman sobre el número de mesas, con los autovalores extremos de la matriz de adyacencia: ⌈1 + λ_max / (−λ_min)⌉. Se protege la división (sin parejas enfadadas, la cota es 1) y el redondeo (un valor a menos de 10⁻⁹ de un entero se toma como ese entero, para no superar nunca el mínimo real por error de redondeo).
+- El mínimo real de mesas (número cromático) se muestra solo "cuando se conoce": se prueba el retroceso con heurística para k = 1, 2, 3… con un presupuesto de pasos por k; si alguno agota el presupuesto, el mínimo se da como desconocido.
+
+### Panel
+
+- Componentes conexas (= multiplicidad del 0), valor de Fiedler y cota de Hoffman, junto a las k mesas elegidas y, cuando se conoce, el mínimo real. Si la cota de Hoffman supera k, el panel dice que k mesas no bastan.
+- Coste de la descomposición: barridos y rotaciones de Jacobi.
+- Colorear el salón por: mesas (por defecto), **corte espectral** o **calor**.
+  - Corte espectral: cada invitado se pinta con uno de dos tonos según el signo de su entrada en el vector de Fiedler y lleva el signo (+, −) dentro del nodo, así que no depende solo del color; las parejas enfadadas que cruzan el corte se dibujan discontinuas, y un pie cuenta invitados de cada lado y parejas que cruzan.
+  - Calor: ver abajo.
+- Una línea, en los dos idiomas: son cotas y pistas en tiempo polinómico, no la respuesta exacta; hay grafos coespectrales (mismo espectro) con distinto número cromático, así que el espectro no determina si hay reparto.
+- Una nota desplegable "Lovász theta", solo texto: el refuerzo natural es la función theta de Lovász, una cota calculada con programación semidefinida que queda entre el número de clique y el número cromático y es exacta en los grafos perfectos; la demo no la calcula porque un resolvedor SDP queda fuera de alcance.
+- Sigue `DESIGN.md`: notación matemática real (λ₂, ⌈…⌉), filetes y tipografía de la página, sin depender solo del color.
+
+### Difusión de calor
+
+- Calor sobre el grafo de enfados: x(t) = e^{−tL} x(0), calculado en la base de autovectores (cada modo de autovalor λ decae como e^{−λt}); no hace falta otra librería de matrices.
+- Con el coloreado por calor, un clic en un invitado deja en él una unidad de calor (fuera del modo manual). El botón de reproducir anima t creciente; un deslizador permite elegir t a mano.
+- Cada invitado se pinta con una escala secuencial de `DESIGN.md` según su calor, estirada al rango actual dentro de la componente del invitado de origen; dentro del nodo se muestra el calor en porcentaje de la unidad.
+- El panel muestra que el calor se equilibra por separado en cada componente (los modos de autovalor 0: cada invitado de la componente tiende a 1/|C|, los de otras componentes se quedan a 0) y que la última diferencia en desaparecer sigue el corte de Fiedler de esa componente: cuenta en cuántos invitados el signo de (calor − media) coincide con el corte (salvo intercambiar los lados).
+- Un pie, en los dos idiomas: e^{−tL} reúne el número e, la Laplaciana y una ecuación diferencial en un solo objeto; se calcula en tiempo polinómico, así que como las demás herramientas espectrales da pistas, no el reparto exacto.
+- La animación es opcional y nunca arranca sola. Con `prefers-reduced-motion`, reproducir salta al final sin animar.
+
+### Enlace
+
+- `spectral=1` abre el panel; `color=cut` o `color=heat` elige el coloreado; `heat` es el invitado de origen (índice desde 0) y `heatTime` el instante t. Solo se escriben cuando no tienen el valor por defecto.
 
 ## Demo compartible y reproducible
 
 ### Enlace que reproduce el caso
 
-- Todo el estado relevante vive en la URL: `n`, `k`, `difficulty`, `structure` (solo si no es `random`), `seed`, `algorithm`, `heuristic`, `lang` y, opcionalmente, el límite de pasos (`limit`, solo si no es el de por defecto) y la posición en el registro de eventos (`step`).
+- Todo el estado relevante vive en la URL: `n`, `k`, `difficulty`, `structure` (solo si no es `random`), `seed`, `algorithm`, `heuristic`, `lang`, el estado de la vista espectral (`spectral`, `color`, `heat`, `heatTime`, ver "Vista espectral") y, opcionalmente, el límite de pasos (`limit`, solo si no es el de por defecto) y la posición en el registro de eventos (`step`).
 - Botón de copiar enlace. Abrir ese enlace en otra máquina muestra exactamente la misma boda y el mismo recorrido.
 - Para bodas importadas (sin semilla), el enlace incluye la boda codificada en el fragmento `#` si cabe en 2.000 caracteres; si no, se avisa de que hay que compartir el archivo.
 
@@ -353,7 +416,7 @@ Una sola página con tres zonas.
 
 - **Boda**: exportar e importar en JSON propio y en **DIMACS `.col`**, el formato estándar de coloración de grafos (`p edge n m` y una línea `e u v` por pareja enfadada, con nodos numerados desde 1). Permite contrastar los casos con solvers externos y cargar instancias de referencia publicadas.
 - **Reparto**: exportar la solución encontrada en JSON.
-- **Experimento**: exportar los resultados en CSV (`n, seed, algorithm, structure, events, undos, splits, ms, result, capped`) e incluir en la cabecera los parámetros usados y la versión de la aplicación. `capped` es `true` cuando la ejecución alcanzó el límite de pasos: sus `events` son una cota inferior, no un recuento terminado.
+- **Experimento**: exportar los resultados en CSV (`n, seed, algorithm, structure, events, undos, splits, setup, ms, result, capped`) e incluir en la cabecera los parámetros usados y la versión de la aplicación. `capped` es `true` cuando la ejecución alcanzó el límite de pasos: sus `events` son una cota inferior, no un recuento terminado. `setup` es el trabajo previo único del método (rotaciones de Jacobi; 0 en los demás), que no está incluido en `events`; `ms` sí incluye su tiempo.
 
 ### Despliegue estático
 
@@ -396,6 +459,9 @@ Incluir en el README y en un texto breve de la propia página: que un algoritmo 
 15. Toda la notación usa superíndices reales y variables en cursiva (kⁿ, 3⁴⁰, 10¹⁹); en ningún texto visible aparece `^`. Hay tests del analizador de notación.
 16. Divide y vencerás da el mismo veredicto que el retroceso en al menos 300 bodas pequeñas aleatorias (k = 2, 3, 4 y las tres estructuras); todo reparto que encuentra pasa `verify`; reproducir sus eventos desde un salón vacío reproduce el reparto devuelto y ninguna rama fallida deja invitados sentados; en una boda formada por grupos disjuntos su número de eventos es como mucho la suma de los de cada grupo por separado más una sobrecarga fija y declarada.
 17. Con `structure` por defecto (`random`) cada semilla produce exactamente la misma boda que antes de añadir estructuras.
+18. Vista espectral: la multiplicidad del autovalor 0 coincide con el número de componentes calculado recorriendo el grafo, en muchas bodas aleatorias y estructuradas; la cota de Hoffman nunca supera el mínimo real en bodas pequeñas resueltas de forma exhaustiva; Jacobi reconstruye la matriz a partir de su descomposición dentro de la tolerancia.
+19. El orden espectral da los mismos veredictos que el retroceso en las pruebas cruzadas, aparece en el selector y en el Experimento, y su trabajo previo se cuenta aparte de los pasos.
+20. La difusión de calor conserva el calor total, tiende a 1/|C| dentro de la componente de origen y a 0 fuera, no arranca sola y respeta `prefers-reduced-motion`.
 
 ## Entorno: WSL2
 
