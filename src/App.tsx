@@ -495,6 +495,10 @@ export default function App() {
       percents: Array.from(snapshot.heat, (x) => Math.max(0, x * 100)),
       source: heatSource,
     }
+  } else if (heatOn) {
+    // No heat dropped yet: a cold hall (never the table colours), waiting for a click.
+    const zeros = new Array<number>(wedding.guests.length).fill(0)
+    paint = { kind: 'heat', levels: zeros, percents: zeros, source: -1 }
   }
   const dropHeat = (guest: number) => {
     setHeatPlaying(false)

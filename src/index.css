@@ -770,6 +770,11 @@ h2.subhead {
   pointer-events: none;
 }
 
+.hall .caption--hint {
+  color: var(--ruling);
+  font-weight: 600;
+}
+
 .hall .caption--groups {
   margin-top: 0.1rem;
 }

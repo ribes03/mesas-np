@@ -113,7 +113,8 @@ function HallView({
       const step = heatStep(paint.levels[i])
       return {
         fill: `var(--heat-${step})`,
-        mark: formatNumber(paint.percents[i], paint.percents[i] < 9.95 ? 1 : 0),
+        // Before any heat is dropped (source −1) the cold nodes carry no number.
+        mark: paint.source < 0 ? null : formatNumber(paint.percents[i], paint.percents[i] < 9.95 ? 1 : 0),
         ink: step >= 4 ? 'var(--field)' : 'var(--ink)',
       }
     }
@@ -270,6 +271,11 @@ function HallView({
           text={t('hall.caption', { guests: formatNumber(n), feuds: formatNumber(wedding.feuds.length) })}
         />
       </p>
+      {paint?.kind === 'heat' && paint.source < 0 && (
+        <p className="caption caption--hint" role="status">
+          {t('heat.clickPrompt')}
+        </p>
+      )}
       {(groups || bridge >= 0) && (
         <p className="caption caption--groups" role="status">
           {groups && (
